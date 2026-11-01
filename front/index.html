@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-page="home" lang="zh-CN">
 <head>
+    <script>(function(){try{var m=localStorage.getItem('gh-theme');var d=m==='dark'||((!m||m==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m||'system');r.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="icon" type="image/x-icon" href="icons/favicon.ico" />
@@ -71,6 +72,7 @@
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="theme.css">
 </head>
 <body class="splash-active">
     <div class="sr-only">GooseHost - 静态网站托管</div>
@@ -86,8 +88,6 @@
     <!-- ===== 背景层 ===== -->
     <div id="bgLayer" class="bg-layer"></div>
 
-    <!-- ===== 国旗点阵（仅首页，复用背景点位） ===== -->
-    <canvas id="flagDots" class="flag-dots" aria-hidden="true"></canvas>
 
     <!-- ===== 主容器 ===== -->
     <div class="container">
@@ -339,7 +339,7 @@
 
         <!-- ===== 页脚 ===== -->
         <footer class="footer">
-            © 2026 GooseHost · <a href="docs/">使用手册</a> · <a href="docs/?doc=terms">用户协议</a> · <a href="status">系统状态</a>
+            © 2026 GooseHost · <a href="docs/">使用手册</a> · <a href="docs/?doc=terms">用户协议</a> · <a href="https://status.goose.cc.cd/" target="_blank" rel="noopener">系统状态</a>
             <p class="credit">由 <a href="https://goosecode.surge.sh" target="_blank" rel="noopener noreferrer">GooseCode</a>（Minecraft_goose）开发 · <a href="https://github.com/Minecraftgoose/GooseHost" target="_blank" rel="noopener noreferrer"><i class="fab fa-github"></i> GitHub</a></p>
         </footer>
 
@@ -347,6 +347,6 @@
 
 <script type="module" src="/squircle.js"></script>
 <script src="app.js"></script>
-<script src="flag-dots.js"></script>
+<script src="theme.js"></script>
 </body>
 </html>

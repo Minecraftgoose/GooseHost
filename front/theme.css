@@ -1,0 +1,708 @@
+/* ===== GooseHost 全站主题（浅色 / 深色 / 跟随系统） =====
+ * 使用方式：html[data-theme="light"|"dark"] 决定实际配色
+ * 各页面通过 html[data-page="xxx"] 隔离，互不串味
+ * 必须在各页面自身样式之后加载
+ */
+
+/* ===== 全局文字色变量（内联样式统一引用，随主题自动反色） ===== */
+html[data-theme="light"] {
+    /* 类型标签（admin 内联样式用，亮色系在白底上不可见，这里换成深色版） */
+    --gh-type-html:    #00695c;      /* 原 #03dac6 青 */
+    --gh-type-md:      #8a5a00;      /* 原 #f9a825 琥珀 */
+    --gh-type-project: #6b2fb5;      /* 原 #bb86fc 紫 */
+    --gh-fg:   #14251c;              /* 主文字 */
+    --gh-fg-2: #41564b;              /* 次要文字 */
+    --gh-fg-3: #55685e;              /* 弱化文字 */
+}
+html[data-theme="dark"] {
+    --gh-type-html:    #03dac6;
+    --gh-type-md:      #f9a825;
+    --gh-type-project: #bb86fc;
+    --gh-fg:   rgba(255, 255, 255, 0.90);
+    --gh-fg-2: rgba(255, 255, 255, 0.70);
+    --gh-fg-3: rgba(255, 255, 255, 0.52);
+}
+
+/* ---------- 悬浮切换按钮 ---------- */
+.gh-theme-toggle {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 9998;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px; /* 胶囊化；admin 页面下方单独改回 6px */
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    background: rgba(128, 128, 128, 0.14);
+    color: #57606a;
+    font-size: 15px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background .2s, color .2s, border-color .2s, transform .15s;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+.gh-theme-toggle:hover {
+    background: rgba(128, 128, 128, 0.26);
+    transform: scale(1.06);
+}
+.gh-theme-toggle:active { transform: scale(0.94); }
+.gh-theme-toggle .gh-theme-dot { display: none; }
+/* admin 页面遵守「圆角一律 6px」规范 */
+html[data-page="admin"] .gh-theme-toggle { border-radius: 6px; }
+
+html[data-theme="dark"] .gh-theme-toggle {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.85);
+}
+html[data-theme="dark"] .gh-theme-toggle:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* =========================================================
+ *  深色为基准的页面 → 浅色覆盖
+ * ========================================================= */
+
+/* ---------- 首页 home ---------- */
+html[data-page="home"][data-theme="light"] .bg-layer { background-color: #f1f6f3 !important; }
+html[data-page="home"][data-theme="light"] body { color: #14251c; }
+html[data-page="home"][data-theme="light"] .glow-1 { background: rgba(0, 168, 84, 0.10) !important; }
+html[data-page="home"][data-theme="light"] .glow-2 { background: rgba(0, 168, 84, 0.07) !important; }
+html[data-page="home"][data-theme="light"] .hero::before { background: radial-gradient(ellipse at center 40%, rgba(255,255,255,0.75) 0%, transparent 65%) !important; }
+html[data-page="home"][data-theme="light"] .hero-title { color: #10231a !important; text-shadow: none !important; }
+html[data-page="home"][data-theme="light"] .hero-sub { color: #3f5349 !important; text-shadow: none !important; }
+html[data-page="home"][data-theme="light"] .hero-brand,
+html[data-page="home"][data-theme="light"] .hero-sub .hl,
+html[data-page="home"][data-theme="light"] .hero-stat .num,
+html[data-page="home"][data-theme="light"] .compare-vs,
+html[data-page="home"][data-theme="light"] .url-compare .url-arrow,
+html[data-page="home"][data-theme="light"] .url-compare .url-new { color: #007a42 !important; }
+html[data-page="home"][data-theme="light"] .hero-stat { border-top-color: rgba(0, 0, 0, 0.1) !important; }
+html[data-page="home"][data-theme="light"] .hero-stat .lbl { color: #55685e !important; }
+html[data-page="home"][data-theme="light"] .glass-card {
+    background: #ffffff !important;
+    border-color: #dfe8e3 !important;
+    box-shadow: 0 8px 28px rgba(16, 35, 26, 0.08) !important;
+}
+html[data-page="home"][data-theme="light"] .section-head h2 { color: #10231a !important; }
+html[data-page="home"][data-theme="light"] .section-head p { color: #5b6f64 !important; }
+html[data-page="home"][data-theme="light"] .feature-card h3,
+html[data-page="home"][data-theme="light"] .compare-card h3 { color: #10231a !important; }
+html[data-page="home"][data-theme="light"] .feature-card p { color: #4d6157 !important; }
+html[data-page="home"][data-theme="light"] .compare-card li { color: #43564d !important; }
+html[data-page="home"][data-theme="light"] .url-compare {
+    background: rgba(0, 0, 0, 0.04) !important;
+    border-color: rgba(0, 0, 0, 0.1) !important;
+}
+html[data-page="home"][data-theme="light"] .url-compare .url-old { color: #55685e !important; }
+html[data-page="home"][data-theme="light"] .btn-api {
+    background: rgba(0, 168, 84, 0.08) !important;
+    color: #007a42 !important;
+    border-color: rgba(0, 168, 84, 0.35) !important;
+}
+html[data-page="home"][data-theme="light"] .btn-api:hover {
+    background: rgba(0, 168, 84, 0.15) !important;
+    color: #00703a !important;
+}
+html[data-page="home"][data-theme="light"] .hero-badge {
+    background: rgba(0, 168, 84, 0.1) !important;
+    border-color: rgba(0, 168, 84, 0.3) !important;
+    color: #007a42 !important;
+}
+html[data-page="home"][data-theme="light"] .faq-container:hover { border-color: rgba(0, 168, 84, 0.35) !important; }
+html[data-page="home"][data-theme="light"] .faq-header { border-bottom-color: rgba(0, 0, 0, 0.08) !important; }
+html[data-page="home"][data-theme="light"] .faq-header h3 { color: #10231a !important; }
+html[data-page="home"][data-theme="light"] .faq-header span { color: #55685e !important; }
+html[data-page="home"][data-theme="light"] .faq-item { border-bottom-color: rgba(0, 0, 0, 0.07) !important; }
+html[data-page="home"][data-theme="light"] .faq-question .q-text { color: #22382d !important; }
+html[data-page="home"][data-theme="light"] .faq-answer .a-text { color: #4d6157 !important; }
+html[data-page="home"][data-theme="light"] .faq-question:hover { background: rgba(0, 168, 84, 0.06) !important; }
+html[data-page="home"][data-theme="light"] .footer,
+html[data-page="home"][data-theme="light"] .footer a { color: #556b60 !important; }
+html[data-page="home"][data-theme="light"] .footer .credit { color: #55685e !important; }
+html[data-page="home"][data-theme="light"] .footer a:hover { color: #007a42 !important; }
+html[data-page="home"][data-theme="light"] .feature-card i { color: #007a42 !important; }
+html[data-page="home"][data-theme="light"] .compare-card.good li i { color: #007a42 !important; }
+html[data-page="home"][data-theme="light"] .tutorial-frame,
+html[data-page="home"][data-theme="light"] .faq-video { background: #e9efec !important; }
+html[data-page="home"][data-theme="light"] .splash-screen { background: #f1f6f3 !important; }
+html[data-page="home"][data-theme="light"] .thanks-logo img { opacity: 1 !important; }
+
+/* ---------- 登录 / 注册 / 重置密码（变量化良好，重定义变量即可） ---------- */
+html[data-theme="light"][data-page="login"],
+html[data-theme="light"][data-page="register"],
+html[data-theme="light"][data-page="reset"] {
+    --error: #b3261e;
+    --error-bg: rgba(179, 38, 30, 0.10);
+    --warn: #8a5a00;
+    --warn-bg: rgba(138, 90, 0, 0.10);
+    --bg-primary: #f1f6f3;
+    --bg-card: #ffffff;
+    --accent: #007a42;
+    --accent-dark: #008a45;
+    --text-primary: #14251c;
+    --text-secondary: #4a5f54;
+    --text-muted: #55685e;
+    --border: rgba(0, 0, 0, 0.14);
+    --border-focus: rgba(0, 168, 84, 0.5);
+    --success: #008a45;
+    --success-bg: rgba(0, 168, 84, 0.12);
+    --shadow: 0 12px 32px rgba(16, 35, 26, 0.12);
+}
+html[data-theme="light"][data-page="login"] .btn-primary,
+html[data-theme="light"][data-page="register"] .btn-primary,
+html[data-theme="light"][data-page="reset"] .btn-primary { color: #ffffff !important; }
+html[data-theme="light"][data-page="login"] .card,
+html[data-theme="light"][data-page="register"] .card,
+html[data-theme="light"][data-page="reset"] .card {
+    background: var(--bg-card) !important;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+}
+html[data-theme="light"][data-page="login"] input,
+html[data-theme="light"][data-page="register"] input { color: #14251c !important; }
+
+/* ---------- Dashboard ---------- */
+html[data-theme="light"][data-page="dashboard"] {
+    --error: #b3261e;
+    --bg-card: #ffffff;
+    --border: rgba(0, 0, 0, 0.12);
+    --border-focus: rgba(0, 168, 84, 0.5);
+    --text-secondary: #4a5f54;
+    --color-fg: #14251c;
+    --accent: #007a42;
+}
+html[data-theme="light"][data-page="dashboard"] body { background: #f1f6f3 !important; color: #14251c !important; }
+html[data-theme="light"][data-page="dashboard"] .bg-layer { background-color: #f1f6f3 !important; }
+html[data-theme="light"][data-page="dashboard"] .navbar { background: #ffffff !important; border-color: rgba(0, 0, 0, 0.08) !important; }
+html[data-theme="light"][data-page="dashboard"] .nav-item { color: #3f5349 !important; }
+html[data-theme="light"][data-page="dashboard"] .nav-item:hover,
+html[data-theme="light"][data-page="dashboard"] .nav-item.active { background: rgba(0, 168, 84, 0.12) !important; color: #007a42 !important; }
+html[data-theme="light"][data-page="dashboard"] .card,
+html[data-theme="light"][data-page="dashboard"] .stat-card,
+html[data-theme="light"][data-page="dashboard"] .dialog-card,
+html[data-theme="light"][data-page="dashboard"] .confirm-box,
+html[data-theme="light"][data-page="dashboard"] .skeleton {
+    background: #ffffff !important;
+    border-color: rgba(0, 0, 0, 0.1) !important;
+    box-shadow: 0 4px 18px rgba(16, 35, 26, 0.08) !important;
+}
+html[data-theme="light"][data-page="dashboard"] .stat-icon { background: rgba(0, 168, 84, 0.12) !important; }
+html[data-theme="light"][data-page="dashboard"] .btn-secondary,
+html[data-theme="light"][data-page="dashboard"] .site-actions a {
+    background: rgba(0, 0, 0, 0.05) !important;
+    color: #22382d !important;
+    border-color: rgba(0, 0, 0, 0.14) !important;
+}
+html[data-theme="light"][data-page="dashboard"] .btn-secondary:hover { background: rgba(0, 0, 0, 0.1) !important; }
+/* dashboard 的 btn-primary 是亮绿渐变底，用深色文字才看得清（不能用白字） */
+html[data-theme="light"][data-page="dashboard"] .btn-primary { color: #042413 !important; }
+html[data-theme="light"][data-page="dashboard"] .btn-danger { background: rgba(207, 34, 46, 0.1) !important; color: #cf222e !important; border-color: rgba(207, 34, 46, 0.35) !important; }
+html[data-theme="light"][data-page="dashboard"] input,
+html[data-theme="light"][data-page="dashboard"] textarea,
+html[data-theme="light"][data-page="dashboard"] select,
+html[data-theme="light"][data-page="dashboard"] .form-input {
+    background: #ffffff !important;
+    color: #14251c !important;
+    border-color: rgba(0, 0, 0, 0.16) !important;
+}
+html[data-theme="light"][data-page="dashboard"] .site-item,
+html[data-theme="light"][data-page="dashboard"] .quick-action,
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone,
+html[data-theme="light"][data-page="dashboard"] .detail-files,
+html[data-theme="light"][data-page="dashboard"] .type-selector {
+    background: rgba(0, 0, 0, 0.03) !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+}
+html[data-theme="light"][data-page="dashboard"] .modal-body,
+html[data-theme="light"][data-page="dashboard"] .modal-header,
+html[data-theme="light"][data-page="dashboard"] .modal-footer { background: #ffffff !important; }
+html[data-theme="light"][data-page="dashboard"] .toast { background: #ffffff !important; color: #14251c !important; border-color: rgba(0, 0, 0, 0.12) !important; }
+html[data-theme="light"][data-page="dashboard"] .announcement-bar { background: rgba(0, 168, 84, 0.12) !important; color: #00703a !important; }
+html[data-theme="light"][data-page="dashboard"] .toggle-slider { background: rgba(0, 0, 0, 0.16) !important; }
+html[data-theme="light"][data-page="dashboard"] .toggle-slider::before { background: #ffffff !important; box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+html[data-theme="light"][data-page="dashboard"] .setting-item,
+html[data-theme="light"][data-page="dashboard"] .token-item { border-color: rgba(0, 0, 0, 0.08) !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-nav .btn,
+html[data-theme="light"][data-page="dashboard"] .deploy-action .btn { color: #22382d !important; }
+
+/* ---------- 广场 playground ---------- */
+html[data-theme="light"][data-page="playground"] {
+    --error: #b3261e;
+    --bg-card: rgba(255, 255, 255, 0.9);
+    --border: rgba(0, 0, 0, 0.12);
+    --border-focus: rgba(0, 168, 84, 0.5);
+    --text: #14251c;
+    --text-2: #4a5f54;
+    --text-3: #55685e;
+    --accent: #007a42;
+    --accent-dim: rgba(0, 168, 84, 0.12);
+}
+html[data-theme="light"][data-page="playground"] body { background: #f1f6f3 !important; color: var(--text) !important; }
+html[data-theme="light"][data-page="playground"] .bg-layer { background-color: #f1f6f3 !important; }
+html[data-theme="light"][data-page="playground"] .pg-navbar { background: rgba(255, 255, 255, 0.92) !important; border-color: rgba(0, 0, 0, 0.08) !important; }
+html[data-theme="light"][data-page="playground"] .pg-search,
+html[data-theme="light"][data-page="playground"] .pg-input,
+html[data-theme="light"][data-page="playground"] .pg-textarea {
+    background: rgba(0, 0, 0, 0.04) !important;
+    color: #14251c !important;
+    border-color: rgba(0, 0, 0, 0.14) !important;
+}
+html[data-theme="light"][data-page="playground"] .pg-card,
+html[data-theme="light"][data-page="playground"] .pg-post,
+html[data-theme="light"][data-page="playground"] .pg-detail,
+html[data-theme="light"][data-page="playground"] .pg-modal-box,
+html[data-theme="light"][data-page="playground"] .pg-site-box {
+    background: #ffffff !important;
+    border-color: rgba(0, 0, 0, 0.1) !important;
+}
+html[data-theme="light"][data-page="playground"] .pg-sort { background: rgba(0, 0, 0, 0.05) !important; }
+html[data-theme="light"][data-page="playground"] .pg-sort-btn { color: #4a5f54 !important; }
+html[data-theme="light"][data-page="playground"] .pg-sort-btn.on { background: #ffffff !important; color: #007a42 !important; }
+html[data-theme="light"][data-page="playground"] .pg-btn.outline { border-color: rgba(0, 0, 0, 0.16) !important; color: #22382d !important; }
+html[data-theme="light"][data-page="playground"] .pg-btn.ghost { color: #4a5f54 !important; }
+html[data-theme="light"][data-page="playground"] .pg-btn.primary { color: #ffffff !important; }
+html[data-theme="light"][data-page="playground"] .pg-toast { background: #ffffff !important; color: #14251c !important; }
+html[data-theme="light"][data-page="playground"] .pg-skeleton { background: rgba(0, 0, 0, 0.06) !important; }
+html[data-theme="light"][data-page="playground"] .pg-reply-hint { background: rgba(0, 0, 0, 0.05) !important; }
+html[data-theme="light"][data-page="playground"] .pg-modal-box { box-shadow: 0 12px 40px rgba(16, 35, 26, 0.18) !important; }
+
+/* =========================================================
+ *  浅色为基准的页面 → 深色覆盖
+ * ========================================================= */
+
+/* ---------- docs / api-docs / changelog / admin ---------- */
+html[data-theme="dark"][data-page="docs"],
+html[data-theme="dark"][data-page="apidocs"],
+html[data-theme="dark"][data-page="changelog"],
+html[data-theme="dark"][data-page="admin"] {
+    --color-fg-default: #e6edf3;
+    --color-fg-muted: #9198a1;
+    --color-fg-subtle: #6e7681;
+    --color-fg-on-emphasis: #ffffff;
+    --color-canvas-default: #0d1117;
+    --color-canvas-subtle: #161b22;
+    --color-canvas-inset: #010409;
+    --color-border-default: #30363d;
+    --color-border-muted: #21262d;
+    --color-accent-fg: #4493f8;
+    --color-accent-subtle: rgba(56, 139, 253, 0.15);
+    --color-success-fg: #3fb950;
+    --color-success-subtle: rgba(46, 160, 67, 0.15);
+    --color-danger-fg: #f85149;
+    --color-danger-subtle: rgba(248, 81, 73, 0.15);
+    --color-attention-fg: #d29922;
+    --color-attention-subtle: rgba(187, 128, 9, 0.15);
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+html[data-theme="dark"][data-page="docs"] body,
+html[data-theme="dark"][data-page="apidocs"] body,
+html[data-theme="dark"][data-page="changelog"] body,
+html[data-theme="dark"][data-page="admin"] body {
+    background: #0d1117 !important;
+    color: #e6edf3 !important;
+}
+/* 注意：下面这批规则必须限定页面。早期写成 html[data-theme="dark"] .site-name
+   这类不带 data-page 的形式，会把 docs 的蓝色强调色灌进 dashboard，
+   导致深色模式下站点名变成蓝色（而 dashboard 本身就是深色基准页，并不需要覆盖）。*/
+html[data-theme="dark"][data-page="docs"] .header,
+html[data-theme="dark"][data-page="apidocs"] .header,
+html[data-theme="dark"][data-page="changelog"] .header,
+html[data-theme="dark"][data-page="admin"] .section,
+html[data-theme="dark"][data-page="admin"] .stat-card,
+html[data-theme="dark"][data-page="admin"] .modal,
+html[data-theme="dark"][data-page="admin"] .search-wrap,
+html[data-theme="dark"][data-page="admin"] .tab-nav,
+html[data-theme="dark"][data-page="admin"] .section-header {
+    background-color: #161b22 !important;
+    border-color: #30363d !important;
+}
+html[data-theme="dark"][data-page="admin"] textarea,
+html[data-theme="dark"][data-page="admin"] input,
+html[data-theme="dark"][data-page="admin"] select {
+    background-color: #0d1117 !important;
+    color: #e6edf3 !important;
+    border-color: #30363d !important;
+}
+html[data-theme="dark"][data-page="admin"] table thead tr,
+html[data-theme="dark"][data-page="admin"] tbody tr:hover { background-color: #161b22 !important; }
+html[data-theme="dark"][data-page="admin"] td { border-bottom-color: #21262d !important; }
+html[data-theme="dark"][data-page="admin"] .btn-secondary {
+    background: #21262d !important;
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+html[data-theme="dark"][data-page="admin"] .btn-secondary:hover { background: #30363d !important; }
+html[data-theme="dark"][data-page="docs"] .header-link.active,
+html[data-theme="dark"][data-page="apidocs"] .header-link.active,
+html[data-theme="dark"][data-page="changelog"] .header-link.active { color: #4493f8 !important; }
+html[data-theme="dark"][data-page="admin"] .toast { background: #161b22 !important; }
+
+/* docs 系列：md 内容区与代码块 */
+html[data-theme="dark"][data-page="docs"] #md-content,
+html[data-theme="dark"][data-page="apidocs"] #md-content,
+html[data-theme="dark"][data-page="changelog"] #md-content { color: #e6edf3 !important; }
+html[data-theme="dark"] #md-content pre,
+html[data-theme="dark"] #md-content code {
+    background: #161b22 !important;
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+html[data-theme="dark"] #md-content pre .copy-btn {
+    background: #21262d !important;
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+html[data-theme="dark"] #md-content blockquote { border-left-color: #3fb950 !important; }
+html[data-theme="dark"] #md-content table th,
+html[data-theme="dark"] #md-content table td { border-color: #30363d !important; }
+html[data-theme="dark"][data-page="docs"] .md-nav,
+html[data-theme="dark"][data-page="apidocs"] .md-nav,
+html[data-theme="dark"][data-page="changelog"] .md-nav,
+html[data-theme="dark"][data-page="admin"] .sidebar { background: #161b22 !important; border-color: #30363d !important; }
+
+/* admin 深色下的补充 */
+html[data-theme="dark"][data-page="admin"] .admin-file-row,
+html[data-theme="dark"][data-page="admin"] .load-more-wrap { border-color: #30363d !important; }
+html[data-theme="dark"][data-page="admin"] .page-btn {
+    background: #21262d !important;
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+html[data-theme="dark"][data-page="admin"] .page-btn.active {
+    background: rgba(46, 160, 67, 0.15) !important;
+    border-color: #3fb950 !important;
+    color: #3fb950 !important;
+}
+
+/* ---------- 状态跳转页 ---------- */
+html[data-theme="dark"][data-page="status"] body { background: #0d1117 !important; color: #e6edf3 !important; }
+html[data-theme="dark"][data-page="status"] .card {
+    background: #161b22 !important;
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+html[data-theme="dark"][data-page="status"] .card h1 { color: #e6edf3 !important; }
+html[data-theme="dark"][data-page="status"] .card p { color: #9198a1 !important; }
+
+/* ===== 文字色自适应（自动生成，请勿手改） =====
+ * 静态解析各页面 CSS 的 color 声明，按对比度达标自动压暗/提亮，保持色相。
+ * 目标：主文字 7.0 / 次要 5.5 / 弱化 4.5（WCAG AA）。
+ */
+
+/* ---- 深色为基准的页面：浅色模式下压暗文字 ---- */
+
+/* style.css */
+html[data-theme="light"][data-page="home"] .hero-brand { color: #017240 !important; }
+html[data-theme="light"][data-page="home"] .hero-title { color: #353736 !important; }
+html[data-theme="light"][data-page="home"] .hero-title em { color: #ac0000 !important; }
+html[data-theme="light"][data-page="home"] .hero-sub { color: #363636 !important; }
+html[data-theme="light"][data-page="home"] .hero-sub .hl { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .btn-api { color: #016136 !important; }
+html[data-theme="light"][data-page="home"] .btn-api:hover { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .url-compare .url-old { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .url-compare .url-arrow { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .url-compare .url-new { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .hero-badge { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .hero-stat .num { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .hero-stat .lbl { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .section-head h2 { color: #353736 !important; }
+html[data-theme="light"][data-page="home"] .section-head p { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .feature-card i { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .feature-card h3 { color: #353736 !important; }
+html[data-theme="light"][data-page="home"] .feature-card p { color: #626363 !important; }
+html[data-theme="light"][data-page="home"] .compare-card.bad .cmp-tag { color: #ab000d !important; }
+html[data-theme="light"][data-page="home"] .compare-card.good .cmp-tag { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .compare-card h3 { color: #353736 !important; }
+html[data-theme="light"][data-page="home"] .compare-card li { color: #626363 !important; }
+html[data-theme="light"][data-page="home"] .compare-card.bad li i { color: #ac0000 !important; }
+html[data-theme="light"][data-page="home"] .compare-card.good li i { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .compare-vs { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .faq-header i { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .faq-header h3 { color: #353736 !important; }
+html[data-theme="light"][data-page="home"] .faq-header span { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .faq-question .q-text { color: #343736 !important; }
+html[data-theme="light"][data-page="home"] .faq-question:hover .q-text { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .faq-question .q-icon { color: #047241 !important; }
+html[data-theme="light"][data-page="home"] .faq-item.active .faq-question .q-icon { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .faq-answer .a-text { color: #636363 !important; }
+html[data-theme="light"][data-page="home"] .faq-answer .a-text i { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .footer { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .footer a { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .footer a:hover { color: #006135 !important; }
+html[data-theme="light"][data-page="home"] .footer .credit { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="home"] .footer .credit a { color: #037240 !important; }
+html[data-theme="light"][data-page="home"] .footer .credit a:hover { color: #006135 !important; }
+
+/* dashboard/style.css */
+html[data-theme="light"][data-page="dashboard"] .menu-toggle { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .nav-item { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .nav-item:hover { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .nav-item.active { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .page-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .page-desc { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .card-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .card-title i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .stat-icon { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .stat-value { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .stat-label { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .btn-secondary { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .btn-danger { color: #ac0000 !important; }
+html[data-theme="light"][data-page="dashboard"] .form-label { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .input-wrap i { color: #047241 !important; }
+html[data-theme="light"][data-page="dashboard"] input, html[data-theme="light"][data-page="dashboard"] textarea { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] input::placeholder, html[data-theme="light"][data-page="dashboard"] textarea::placeholder { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .input-wrap.floating label { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .input-wrap.floating input:focus ~ label, html[data-theme="light"][data-page="dashboard"] .input-wrap.floating input:not(:placeholder-shown) ~ label { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone i { color: #047241 !important; }
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone p { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone .file-link { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone .file-name { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .file-drop-zone.has-file i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .drop-hint { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .drop-hint i { color: #047241 !important; }
+html[data-theme="light"][data-page="dashboard"] .drop-hint .file-link { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .site-name { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .site-meta { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .site-actions a { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .site-actions a:hover { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .site-actions .danger { color: #ac0000 !important; }
+html[data-theme="light"][data-page="dashboard"] .empty { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .empty i { color: #097c48 !important; }
+html[data-theme="light"][data-page="dashboard"] .setting-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .setting-desc { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .modal-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .modal-title i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .modal-close { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .modal-close:hover { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .dialog-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .dialog-title i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .dialog-close { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .dialog-close:hover { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .toast { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .confirm-icon.danger { color: #ac0000 !important; }
+html[data-theme="light"][data-page="dashboard"] .confirm-title { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .confirm-message { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .btn-danger-solid { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .loading i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .quick-action { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .quick-action i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-tag.html { color: #7e4500 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-tag.md { color: #154db3 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-tag.project { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-name { color: #353736 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-meta { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-meta i { color: #037240 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-files-title { color: #636363 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file { color: #636363 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file i { color: #027240 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file .file-size { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file .file-actions button { color: #636363 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file .file-actions button:hover { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file .file-actions button.del:hover { color: #ac0000 !important; }
+html[data-theme="light"][data-page="dashboard"] .detail-file .drag-hint { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option i { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option.selected i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option .type-name { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option.selected .type-name { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option .type-desc { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .type-option.selected .type-desc { color: #027240 !important; }
+html[data-theme="light"][data-page="dashboard"] .beta-tag { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-step:hover { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-step { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-step span { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-step.active span { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .deploy-step.active { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .form-hint { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .form-hint a { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .token-item-name { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .token-item-name i { color: #006135 !important; }
+html[data-theme="light"][data-page="dashboard"] .token-item-meta { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .token-item-meta code { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .form-input { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .announcement-bar { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .announcement-icon { color: #006135 !important; }
+
+/* dashboard/copilot.css */
+html[data-theme="light"][data-page="dashboard"] .cop-model-title { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-item { color: #636363 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-name { color: #363636 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-rowt { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-seg-btn { color: #626363 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-sw { color: #636363 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-sw i { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-mini-btn.danger:hover { color: #aa0606 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-err { color: #aa0606 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-tool-timer.done { color: #6b6c6c !important; }
+
+/* login/style.css */
+html[data-theme="light"][data-page="login"] .input-wrap i { color: #037240 !important; }
+html[data-theme="light"][data-page="login"] input { color: #363636 !important; }
+html[data-theme="light"][data-page="login"] input::placeholder { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="login"] .legal-notice a { color: #027240 !important; }
+
+/* register/style.css */
+html[data-theme="light"][data-page="register"] .input-wrap i { color: #037240 !important; }
+html[data-theme="light"][data-page="register"] input { color: #363636 !important; }
+html[data-theme="light"][data-page="register"] input::placeholder { color: #6b6c6c !important; }
+html[data-theme="light"][data-page="register"] .legal-notice a { color: #027240 !important; }
+
+/* reset-password/style.css */
+html[data-theme="light"][data-page="reset"] .input-wrap.floating i { color: #037240 !important; }
+html[data-theme="light"][data-page="reset"] .input-wrap.floating input { color: #363636 !important; }
+
+/* playground/style.css */
+html[data-theme="light"][data-page="playground"] .pg-detail-body { color: #363636 !important; }
+html[data-theme="light"][data-page="playground"] .pg-mention-btn { color: #005980 !important; }
+html[data-theme="light"][data-page="playground"] .pg-cmt-nick.ai { color: #005980 !important; }
+html[data-theme="light"][data-page="playground"] .pg-tag-ai { color: #005980 !important; }
+html[data-theme="light"][data-page="playground"] .pg-cmt-content { color: #363636 !important; }
+html[data-theme="light"][data-page="playground"] .pg-ai-pending { color: #005980 !important; }
+
+/* ---- 浅色为基准的页面：深色模式下提亮文字 ---- */
+/* ===== 手写补充（自动扫描覆盖不到的场景） ===== */
+
+/* admin 深色主按钮：底是亮蓝 #4493f8，白字只有 3.1，改深色字 */
+html[data-theme="dark"][data-page="admin"] .btn-primary { color: #0d1117 !important; }
+
+/* docs / api-docs / changelog 当前页高亮链接（原生 #2da44e 在白底仅 3.2） */
+html[data-theme="light"][data-page="docs"] .header-link.active,
+html[data-theme="light"][data-page="apidocs"] .header-link.active,
+html[data-theme="light"][data-page="changelog"] .header-link.active { color: #00703a !important; }
+
+/* markdown 正文里的链接（docs 系列在浅色下用色偏淡，压深一点） */
+html[data-theme="light"] #md-content a { color: #00703a !important; }
+html[data-theme="light"] #md-content a:hover { color: #005c2f !important; }
+
+/* 亮色渐变底按钮：底是亮绿/亮蓝，深色字才看得清（不能用白字） */
+html[data-theme="light"][data-page="dashboard"] .btn-primary { color: #042413 !important; }
+html[data-theme="light"][data-page="playground"] .pg-btn.primary { color: #ffffff !important; }
+html[data-theme="light"][data-page="playground"] .pg-tab.active { color: #ffffff !important; }
+html[data-theme="light"][data-page="playground"] .pg-btn.primary:hover { color: #ffffff !important; }
+
+/* 深色模式下偏暗的弱化小字，适当提亮 */
+html[data-theme="dark"][data-page="home"] .faq-header span { color: rgba(255, 255, 255, 0.5) !important; }
+html[data-theme="dark"][data-page="home"] .footer .credit { color: rgba(255, 255, 255, 0.5) !important; }
+
+/* ===== AI Copilot：去掉亚克力/毛玻璃 =====
+ * copilot.css 整个是"亚克力"风格：面板一律半透明黑（rgba(0,0,0,0.18~0.45)）
+ * 再叠 backdrop-filter: blur(6~14px)。叠在 dashboard 的背景层上，
+ * 浅色模式下就是一层灰雾（"雾蒙蒙"）。这里改成不透明实色并关掉模糊。
+ */
+html[data-theme="light"][data-page="dashboard"] .cop-root {
+    /* 实色面板，替换半透明亚克力 */
+    --gai-acrylic-panel:  #ffffff;
+    --gai-acrylic-header: #ffffff;
+    --gai-acrylic-bar:    #f1f6f3;
+    --gai-acrylic-bubble: #e6f6ee;
+    --gai-surface:        #eef2ef;
+    --gai-surface-hover:  #e2eae5;
+    --gai-border:         rgba(0, 0, 0, 0.14);
+    --gai-text:           #14251c;
+    --gai-text-secondary: #4a5f54;
+    --gai-brand:          #007a42;
+    --gai-brand-soft:     rgba(0, 122, 66, 0.12);
+}
+/* 关掉模糊：浅底上 blur 正是灰雾感的来源 */
+html[data-theme="light"][data-page="dashboard"] .cop-chat-header,
+html[data-theme="light"][data-page="dashboard"] .cop-chat-center,
+html[data-theme="light"][data-page="dashboard"] .cop-input-wrap,
+html[data-theme="light"][data-page="dashboard"] .cop-right-panel,
+html[data-theme="light"][data-page="dashboard"] .cop-user-bubble,
+html[data-theme="light"][data-page="dashboard"] .cop-model-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* 硬编码的半透明值（变量替换不到） */
+html[data-theme="light"][data-page="dashboard"] .cop-model-panel { background: #ffffff !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-item:hover { background: rgba(0, 122, 66, 0.10) !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-dot { background: rgba(0, 0, 0, 0.18) !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-model-div { background: rgba(0, 0, 0, 0.12) !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-seg { background: #eef2ef !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-overlay { background: rgba(20, 37, 28, 0.35) !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-mini-btn.danger:hover { background: rgba(179, 38, 30, 0.12) !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-ai-content code { background: #eef2ef !important; color: #14251c !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-ai-content pre { background: #f1f6f3 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-ai-content blockquote { background: #f1f6f3 !important; }
+html[data-theme="light"][data-page="dashboard"] .cop-tool-out { background: #f1f6f3 !important; }
+
+/* 深色模式：面板也压实一点，避免背景图案透上来显得脏 */
+html[data-theme="dark"][data-page="dashboard"] .cop-root {
+    --gai-acrylic-panel:  #12181b;
+    --gai-acrylic-header: #12181b;
+    --gai-acrylic-bar:    #1a2126;
+    --gai-acrylic-bubble: #14312a;
+    --gai-surface:        #1a2126;
+    --gai-surface-hover:  #212a30;
+    --gai-border:         rgba(2, 255, 142, 0.18);
+}
+/* 发送/停止按钮是 --gai-brand 实心底。浅色下 brand 已压深成 #007a42（深绿），
+   这种底上必须用白字；深色字的 3.05 反而看不清。
+   注意 brand 同时被用作文字色（.cop-welcome-brand 等），那种场景深色是对的，不能一并改。*/
+html[data-theme="light"][data-page="dashboard"] .cop-send-btn,
+html[data-theme="light"][data-page="dashboard"] .cop-stop-btn { color: #ffffff !important; }
+
+/* 面板已是不透明实色，模糊既无效果又白耗 GPU，一并关掉 */
+html[data-theme="dark"][data-page="dashboard"] .cop-chat-header,
+html[data-theme="dark"][data-page="dashboard"] .cop-chat-center,
+html[data-theme="dark"][data-page="dashboard"] .cop-input-wrap,
+html[data-theme="dark"][data-page="dashboard"] .cop-right-panel,
+html[data-theme="dark"][data-page="dashboard"] .cop-user-bubble,
+html[data-theme="dark"][data-page="dashboard"] .cop-model-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+html[data-theme="dark"][data-page="dashboard"] .cop-model-panel { background: #12181b !important; }
+html[data-theme="dark"][data-page="dashboard"] .cop-seg { background: #0d1114 !important; }
+html[data-theme="dark"][data-page="dashboard"] .cop-ai-content pre { background: #0d1114 !important; }
+html[data-theme="dark"][data-page="dashboard"] .cop-ai-content blockquote { background: #1a2126 !important; }
+html[data-theme="dark"][data-page="dashboard"] .cop-tool-out { background: #0d1114 !important; }
+html[data-theme="dark"][data-page="dashboard"] .cop-model-title { color: rgba(255, 255, 255, 0.55) !important; }
+
+/* ===== 竖屏（手机）侧边栏展开时的反色 =====
+ * dashboard/style.css 的 @media (max-width:768px) and (orientation:portrait) 里，
+ * .sidebar 被硬编码成深色底 rgba(10,20,15,0.98) + blur(20px)。
+ * 浅色模式下这层不会跟着变白，而里面的 .nav-item 文字已被上面改成深色字，
+ * 结果就是「展开菜单 = 深绿底 + 深色字」，整片看不清。
+ * 这里在同一条 media 条件下把面板改成浅色，并同步分隔线、分组标题。
+ */
+@media (max-width: 768px) and (orientation: portrait) {
+    html[data-theme="light"][data-page="dashboard"] .sidebar {
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.10) !important;
+        box-shadow: 0 18px 40px rgba(20, 37, 28, 0.14) !important;
+    }
+    html[data-theme="light"][data-page="dashboard"] .nav-section-title { color: #55685e !important; }
+    html[data-theme="light"][data-page="dashboard"] .nav-divider { background: rgba(0, 0, 0, 0.12) !important; }
+    /* 遮罩本就该压暗背景，深色模式保持原样；浅色下稍微收一点，别糊成一片黑 */
+    html[data-theme="light"][data-page="dashboard"] .sidebar-overlay {
+        background: rgba(20, 37, 28, 0.32) !important;
+    }
+    /* 深色模式：面板压实（原本 0.98 几乎不透明，blur 没有实际效果还耗性能） */
+    html[data-theme="dark"][data-page="dashboard"] .sidebar {
+        background: #0f1712 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+}
+
+/* ===== 深色模式：原生弱化小字偏暗（0.38~0.4 只有 3.5~3.8），统一提亮 ===== */
+html[data-theme="dark"][data-page="login"],
+html[data-theme="dark"][data-page="register"] { --text-muted: rgba(255, 255, 255, 0.52); }
+html[data-theme="dark"][data-page="playground"] { --text-3: rgba(255, 255, 255, 0.52); }
+/* dashboard 深色下 0.35~0.4 的弱化小字（站点日期、密钥时间、设置说明、空态）约 3.2~3.8 */
+html[data-theme="dark"][data-page="dashboard"] .site-meta,
+html[data-theme="dark"][data-page="dashboard"] .token-item-meta,
+html[data-theme="dark"][data-page="dashboard"] .form-hint,
+html[data-theme="dark"][data-page="dashboard"] .setting-desc,
+html[data-theme="dark"][data-page="dashboard"] .empty,
+html[data-theme="dark"][data-page="dashboard"] .type-desc { color: rgba(255, 255, 255, 0.55) !important; }
+html[data-theme="dark"][data-page="home"] .footer,
+html[data-theme="dark"][data-page="home"] .footer a,
+html[data-theme="dark"][data-page="home"] .footer .credit,
+html[data-theme="dark"][data-page="home"] .url-compare .url-old { color: rgba(255, 255, 255, 0.52) !important; }

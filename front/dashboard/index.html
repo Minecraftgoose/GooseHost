@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-page="dashboard" lang="zh-CN">
 <head>
+    <script>(function(){try{var m=localStorage.getItem('gh-theme');var d=m==='dark'||((!m||m==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m||'system');r.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="description" content="管理您的 GooseHost 网站，上传、部署、编辑和删除静态网站。">
@@ -55,6 +56,7 @@
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/dashboard/style.css">
     <link rel="stylesheet" href="/dashboard/copilot.css">
+    <link rel="stylesheet" href="../theme.css">
 </head>
 <body class="splash-active">
     <div class="splash-screen" id="splashScreen">
@@ -67,8 +69,6 @@
         <div class="welcome-text" id="welcomeText"></div>
     </div>
     <div id="bgLayer" class="bg-layer"></div>
-    <!-- ===== 国旗点阵（复用背景点位） ===== -->
-    <canvas id="flagDots" class="flag-dots" aria-hidden="true"></canvas>
     <!-- 顶部导航栏 -->
     <nav class="navbar">
         <!-- 竖屏：左侧 SVG Logo -->
@@ -122,7 +122,7 @@
                 <div class="nav-item" data-page="account" onclick="navigateTo('account')" role="button" tabindex="0" title="账户"><i class="fas fa-user-circle"></i>
                     <span>账户</span>
                 </div>
-                <a href="/status" class="nav-item" title="系统状态" style="text-decoration: none;">
+                <a href="https://status.goose.cc.cd/" class="nav-item" title="系统状态" style="text-decoration: none;" target="_blank" rel="noopener">
                     <i class="fas fa-server"></i>
                     <span>系统状态</span>
                 </a>
@@ -283,7 +283,7 @@
                         <!-- macOS 开发者计划 -->
                         <div class="form-group" style="margin-top: 1rem; padding:0.8rem 1rem; background:rgba(2,255,142,0.05); border:1px solid rgba(2,255,142,0.15); border-radius:8px;">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem;">
-                                <span style="color:rgba(255,255,255,0.8); font-size:0.85rem; font-weight:600;">加入 macOS 网页版 app 开发者计划</span>
+                                <span style="color:var(--gh-fg); font-size:0.85rem; font-weight:600;">加入 macOS 网页版 app 开发者计划</span>
                                 <label class="toggle" style="flex-shrink:0;">
                                     <input type="checkbox" id="macosSubmit" onchange="document.getElementById('macosFields').style.display = this.checked ? 'block' : 'none';">
                                     <span class="toggle-slider"></span>
@@ -303,7 +303,7 @@
                                     <input type="text" id="macosDesc" maxlength="200" placeholder="用一句话介绍你的网站" style="width:100%; padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid rgba(2,255,142,0.2); border-radius:6px; color:var(--color-fg, #eafff5); font-size:0.85rem;">
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label">分类 <span style="color:rgba(255,255,255,0.35); font-weight:normal;">（必填）</span></label>
+                                    <label class="form-label">分类 <span style="color:var(--gh-fg-3); font-weight:normal;">（必填）</span></label>
                                     <select id="macosCategory" style="width:100%; padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid rgba(2,255,142,0.2); border-radius:6px; color:var(--color-fg, #eafff5); font-size:0.85rem;">
                                         <option value="工具">工具</option>
                                         <option value="游戏">游戏</option>
@@ -462,7 +462,7 @@
                     <div class="card-header">
                         <div class="card-title">
                             <i class="fas fa-key"></i> API 密钥
-                            <span id="tokenCount" style="margin-left:0.5rem; font-size:0.72rem; color:rgba(255,255,255,0.35); font-weight:400;">0 / 20</span>
+                            <span id="tokenCount" style="margin-left:0.5rem; font-size:0.72rem; color:var(--gh-fg-3); font-weight:400;">0 / 20</span>
                         </div>
                         <button class="btn btn-sm" id="createTokenBtn" onclick="showCreateTokenModal()" style="border:1px solid var(--border-focus); background:transparent; color:var(--accent);">
                             <i class="fas fa-plus"></i> 新建密钥
@@ -481,6 +481,18 @@
 
                     <div id="tokenList" style="margin-top:0.5rem;">
                         <div class="loading"><i class="fas fa-spinner fa-spin"></i> 加载中…</div>
+                    </div>
+
+                    <!-- ===== 推荐的第三方应用 ===== -->
+                    <div class="setting-item" style="align-items:flex-start; border-top:1px solid var(--border); margin-top:0.5rem; padding-top:0.9rem;">
+                        <div class="setting-info">
+                            <div class="setting-title">推荐的第三方应用</div>
+                            <div class="setting-desc">
+                                <a href="https://gscel.longmoon.top/" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none; font-weight:600;">Goosecel</a>
+                                —— 第三方 GooseHost 管理界面，把上面创建的密钥粘贴进去即可查看和管理本站点的账号资源。
+                                它只做管理，不提供托管能力，站点仍然存储和运行在 GooseHost 上。
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -546,7 +558,7 @@
                     <input type="text" id="tokenName" class="form-input" maxlength="40"
                            placeholder="例如：我的笔记本 CLI" autocomplete="off">
                 </div>
-                <div style="font-size: 0.78rem; color: rgba(255,255,255,0.4); display: flex; align-items: center; gap: 0.3rem;">
+                <div style="font-size: 0.78rem; color: var(--gh-fg-3); display: flex; align-items: center; gap: 0.3rem;">
                     <i class="fas fa-info-circle"></i> 密钥长期有效，仅在此次创建后显示一次
                 </div>
             </div>
@@ -569,7 +581,7 @@
             <div class="modal-body">
                 <div style="padding: 0.6rem 0.75rem; border-radius: 8px; margin-bottom: 0.75rem;
                             background: rgba(2,255,142,0.08); border: 1px solid rgba(2,255,142,0.25);
-                            font-size: 0.8rem; color: rgba(255,255,255,0.7); display: flex; gap: 0.4rem;">
+                            font-size: 0.8rem; color: var(--gh-fg-2); display: flex; gap: 0.4rem;">
                     <i class="fas fa-exclamation-triangle" style="color:#02ff8e; margin-top:2px;"></i>
                     <span>关闭后<b style="color:#02ff8e;">无法再次查看</b>完整密钥，遗失请吊销后重建。</span>
                 </div>
@@ -585,10 +597,10 @@
                         <i class="fas fa-copy"></i> 复制
                     </button>
                 </div>
-                <div style="margin-top:0.9rem; font-size:0.78rem; color:rgba(255,255,255,0.45);">
+                <div style="margin-top:0.9rem; font-size:0.78rem; color:var(--gh-fg-3);">
                     使用方式：
                     <code style="display:block; margin-top:0.35rem; padding:0.5rem 0.65rem; border-radius:6px;
-                                 background:rgba(0,0,0,0.35); color:rgba(255,255,255,0.75); font-size:0.75rem;
+                                 background:rgba(0,0,0,0.35); color:var(--gh-fg-2); font-size:0.75rem;
                                  white-space:nowrap; overflow-x:auto; scrollbar-width:thin;">
                         Authorization: Bearer <span id="tokenPlainEcho" style="color:#02ff8e;"></span>
                     </code>
@@ -614,8 +626,8 @@
             <div class="modal-body modal-body--fill">
                 <input type="hidden" id="projFileSlug">
                 <input type="hidden" id="projFilePath">
-                <textarea id="projFileContent" placeholder="文件内容..." style="font-family: Consolas, 'Courier New', monospace; font-size: 0.85rem; line-height: 1.6; padding: 12px; width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(2,255,142,0.2); border-radius: 6px; color: #fff; resize: vertical;"></textarea>
-                <div id="projFileHint" style="flex:none; margin-top: 0.5rem; font-size: 0.78rem; color: rgba(255,255,255,0.4); display: flex; align-items: center; gap: 0.3rem;">
+                <textarea id="projFileContent" placeholder="文件内容..." style="font-family: Consolas, 'Courier New', monospace; font-size: 0.85rem; line-height: 1.6; padding: 12px; width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(2,255,142,0.2); border-radius: 6px; color:var(--gh-fg); resize: vertical;"></textarea>
+                <div id="projFileHint" style="flex:none; margin-top: 0.5rem; font-size: 0.78rem; color: var(--gh-fg-3); display: flex; align-items: center; gap: 0.3rem;">
                     <i class="fas fa-info-circle"></i> 保存将覆盖原文件，单文件上限 200KB
                 </div>
             </div>
@@ -691,8 +703,6 @@
          会阻塞整个面板渲染（连没改过的页面也一起遭殃）。
          copilot.js 会在真正需要打包 zip 时才动态加载，并自动回退国内 CDN。 -->
     <script src="/dashboard/copilot.js"></script>
-    <script src="../flag-dots.js"></script>
-	<script type="text/javascript" src="https://www.wjx.cn/js/ap.js?activity=hGAu84c" id="wjxFloatBtnJsCode"></script>
 
     <div id="deleteAccountDialog" class="custom-dialog">
         <div class="dialog-card">
@@ -708,10 +718,10 @@
                 <button id="deleteConfirmBtn" class="btn btn-danger" style="width:100%;justify-content:center;" onclick="deleteAccount()">
                     <i class="fas fa-user-slash"></i> 我确定，注销
                 </button>
-                <button onclick="closeDeleteModal()" style="margin-top:0.5rem;w">
-                <input type="hidden" id="editType">
-
-                <!-- HTML ç¼è¾é¢æ¿ -->
-                <div id="html-editor-panel">
-                    <div class="form-group drop-target">
-                        <label class="form
+                <button onclick="closeDeleteModal()" style="margin-top:0.5rem;width:100%;height:var(--input-height);border:1px solid var(--border);border-radius:var(--radius);background:transparent;color:var(--text-secondary);cursor:pointer;font-size:1rem;">取消</button>
+            </div>
+        </div>
+    </div>
+<script src="../theme.js"></script>
+</body>
+</html>

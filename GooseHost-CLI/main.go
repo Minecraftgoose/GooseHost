@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -340,33 +341,143 @@ func maskKey(k string) string {
 }
 
 // ---------- HTTP ----------
-var httpClient = &http.Client{Timeout: 30 * time.Second}
 
-func apiRequest(method, urlStr, token string, body interface{}) (*http.Response, error) {
-	var reader io.Reader
-	if body != nil {
-		data, _ := json.Marshal(body)
-		reader = bytes.NewReader(data)
+/**
+ * InfinityFree 的浏览器安全系统（openresty 层，在所有免费账户上强制开启、无法关闭）：
+ * 它要求访问方能执行 JS 并接受 cookie，命中不了就返回 403 policy_default_denied，
+ * 请求根本到不了 PHP。官方明确把 "Command-line tools like cURL" 列在被拦名单里。
+ *
+ * 破解办法只有两个（官方论坛给的）：
+ *   1. 伪装成真实浏览器 + 带上它发的 __test cookie
+ *   2. 把域名接到 Cloudflare —— "the hosting trusts Cloudflare enough so that
+ *      then there are no bot checks"
+ *
+ * 这里实现第 1 条：UA 换成 Chrome，用持久化 cookie jar 存 __test，
+ * 并在被拦时自动重新握手重试。Go 默认的 "Go-http-client/1.1" 必被拦。
+ */
+const browserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+	"(KHTML, like Gecko) Chrome/121.0 Safari/537.36"
+
+var cookieJar, _ = cookiejar.New(nil)
+
+var httpClient = &http.Client{
+	Timeout: 30 * time.Second,
+	Jar:     cookieJar,
+}
+
+/** 被安全层拦下的响应特征 */
+func isBotBlocked(resp *http.Response, data []byte) bool {
+	if resp != nil && resp.StatusCode == 403 {
+		s := string(data)
+		// openresty 的 JSON 体 / 经典 HTML 提示页都算
+		if strings.Contains(s, "policy_default_denied") ||
+			strings.Contains(s, "Request denied") ||
+			strings.Contains(s, "requires Javascript") ||
+			strings.Contains(s, "requires JavaScript") {
+			return true
+		}
+		// 403 且 body 是 HTML（PHP 接口只会返回 JSON）也判定为被拦
+		if strings.HasPrefix(strings.TrimSpace(s), "<") {
+			return true
+		}
 	}
-	req, err := http.NewRequest(method, urlStr, reader)
+	return false
+}
+
+/**
+ * 主动访问一次后端骗一枚 __test cookie。
+ * 用 /api/config：它是公开只读接口，不需要鉴权。
+ */
+func handshake(api string) {
+	req, err := http.NewRequest("GET", api+"/api/config", nil)
 	if err != nil {
-		return nil, err
+		return
 	}
-	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", browserUA)
+	req.Header.Set("Accept", "application/json")
+	if resp, err := httpClient.Do(req); err == nil {
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
 	}
-	return httpClient.Do(req)
+}
+
+func apiRequestAuto(method, urlStr, token string, body interface{}) (*http.Response, []byte, error) {
+	var payload []byte
+	if body != nil {
+		payload, _ = json.Marshal(body)
+	}
+
+	// body 只能读一次，重试时要重建 reader，所以从 payload 现造
+	do := func() (*http.Response, []byte, error) {
+		var r io.Reader
+		if payload != nil {
+			r = bytes.NewReader(payload)
+		}
+		req, err := http.NewRequest(method, urlStr, r)
+		if err != nil {
+			return nil, nil, err
+		}
+		req.Header.Set("User-Agent", browserUA)
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			return nil, nil, err
+		}
+		data, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp, data, nil
+	}
+
+	resp, data, err := do()
+	if err != nil {
+		return nil, nil, err
+	}
+	if isBotBlocked(resp, data) {
+		// __test cookie 过期或被重置 → 重新握手再试
+		handshake(apiBase(urlStr))
+		resp2, data2, err2 := do()
+		if err2 == nil {
+			return resp2, data2, nil
+		}
+	}
+	return resp, data, nil
+}
+
+/** 从完整 URL 取出后端根地址 */
+func apiBase(urlStr string) string {
+	if u, err := url.Parse(urlStr); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	return DEFAULT_API
+}
+
+/** 哪些命令会真的发 HTTP 请求（需要提前握手拿 cookie） */
+func needsNetwork(cmd string) bool {
+	switch cmd {
+	case "help", "--help", "-h", "version", "--version", "-v",
+		"profiles", "instances", "switch", "logout":
+		return false
+	}
+	return true
 }
 
 func mustAPI(method, urlStr, token string, body interface{}) (*http.Response, []byte) {
-	resp, err := apiRequest(method, urlStr, token, body)
+	resp, data, err := apiRequestAuto(method, urlStr, token, body)
 	if err != nil {
 		printError("请求错误: " + err.Error())
 		os.Exit(1)
 	}
-	data, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	if isBotBlocked(resp, data) {
+		printError("被主机的浏览器安全系统拦截（403）")
+		fmt.Println(c("  "+apiBase(urlStr)+" 要求访问方能执行 JS 并接受 cookie，", cDim))
+		fmt.Println(c("  命令行工具默认会被挡。已自动重试过一次仍失败。", cDim))
+		fmt.Println(c("  根治办法：把这个域名接入 Cloudflare（官方认可的绕过方式）。", cDim))
+		os.Exit(1)
+	}
 	if resp.StatusCode == 401 {
 		printError("API 密钥无效或已被吊销（401）")
 		os.Exit(1)
@@ -1639,6 +1750,13 @@ func main() {
 	if cmd == "--version" || cmd == "-v" || cmd == "version" {
 		fmt.Println("goosehost " + Version)
 		return
+	}
+
+	// 开工前先骗一枚 __test cookie：InfinityFree 的浏览器安全系统要求
+	// 访问方接受 cookie，CLI 默认会被 403 挡在 PHP 之外。
+	// 只对会真正发请求的命令做，help/version 之类不必浪费一次往返。
+	if needsNetwork(cmd) {
+		handshake(api)
 	}
 
 	switch cmd {
