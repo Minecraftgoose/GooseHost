@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -93,7 +92,6 @@ type ProfileStore struct {
 func builtinProfiles() []*Profile {
 	return []*Profile{
 		{Name: "cc", API: "https://page.goose.cc.cd"},
-		{Name: "l", API: "https://page.goose.l.cd"},
 	}
 }
 
@@ -249,7 +247,7 @@ func saveToken(token string, user map[string]interface{}) error {
 	return saveStore(s)
 }
 
-/** 由后端地址推一个实例名：page.goose.l.cd → l */
+/** 由后端地址推一个实例名：page.goose.<名字>.cd → <名字> */
 func autoName(api string) string {
 	h := normalizeAPI(api)
 	if i := strings.Index(h, "/"); i >= 0 {
@@ -341,226 +339,33 @@ func maskKey(k string) string {
 }
 
 // ---------- HTTP ----------
+var httpClient = &http.Client{Timeout: 30 * time.Second}
 
-/**
- * InfinityFree 的浏览器安全系统（openresty 层，在所有免费账户上强制开启、无法关闭）：
- * 它要求访问方能执行 JS 并接受 cookie，命中不了就返回 403 policy_default_denied，
- * 请求根本到不了 PHP。官方明确把 "Command-line tools like cURL" 列在被拦名单里。
- *
- * 破解办法只有两个（官方论坛给的）：
- *   1. 伪装成真实浏览器 + 带上它发的 __test cookie
- *   2. 把域名接到 Cloudflare —— "the hosting trusts Cloudflare enough so that
- *      then there are no bot checks"
- *
- * 这里实现第 1 条：UA 换成 Chrome，用持久化 cookie jar 存 __test，
- * 并在被拦时自动重新握手重试。Go 默认的 "Go-http-client/1.1" 必被拦。
- */
-const browserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-	"(KHTML, like Gecko) Chrome/121.0 Safari/537.36"
-
-var cookieJar, _ = cookiejar.New(nil)
-
-var httpClient = &http.Client{
-	Timeout: 30 * time.Second,
-	Jar:     cookieJar,
-}
-
-/**
- * 响应体是不是 HTML。
- * 后端所有接口都返回 JSON，拿到 HTML 就说明请求没到 PHP ——
- * 一定是被安全层挡回来了。
- */
-func looksLikeHTML(data []byte) bool {
-	s := strings.TrimSpace(string(data))
-	if s == "" {
-		return false
-	}
-	// <!DOCTYPE / <html / <head 等开头
-	if strings.HasPrefix(s, "<") {
-		return true
-	}
-	// 有些挑战页前面会夹点空白或 BOM
-	if i := strings.Index(s, "<"); i >= 0 && i < 8 {
-		return true
-	}
-	return false
-}
-
-/**
- * 被安全层拦下的响应特征。
- *
- * 关键：InfinityFree 的挑战页【不一定返回 403】。
- * 它也经常返回 200 + 一段靠 JS 跳转的 HTML（"This site requires Javascript to work"）。
- * 只认 403 会漏掉这种情况 —— 表现为请求「成功」了，但 body 是 HTML，
- * 于是走到 json.Unmarshal 才炸，报出莫名其妙的「解析响应失败」。
- */
-func isBotBlocked(resp *http.Response, data []byte) bool {
-	if resp == nil {
-		return false
-	}
-	s := string(data)
-
-	// 1. 403 一律按拦截处理（业务接口不会主动返 403）
-	if resp.StatusCode == 403 {
-		return true
-	}
-
-	// 2. 经典拦截页文案
-	if strings.Contains(s, "policy_default_denied") ||
-		strings.Contains(s, "Request denied") ||
-		strings.Contains(s, "requires Javascript") ||
-		strings.Contains(s, "requires JavaScript") ||
-		strings.Contains(s, "__test") {
-		return true
-	}
-
-	// 3. 期望 JSON 却拿到 HTML —— 无论状态码，都算被拦
-	if looksLikeHTML(data) {
-		return true
-	}
-
-	return false
-}
-
-/**
- * 主动访问一次后端骗一枚 __test cookie。
- * 用 /api/config：它是公开只读接口，不需要鉴权。
- */
-func handshake(api string) {
-	req, err := http.NewRequest("GET", api+"/api/config", nil)
-	if err != nil {
-		return
-	}
-	req.Header.Set("User-Agent", browserUA)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-	if resp, err := httpClient.Do(req); err == nil {
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-	}
-}
-
-func apiRequestAuto(method, urlStr, token string, body interface{}) (*http.Response, []byte, error) {
-	var payload []byte
+func apiRequest(method, urlStr, token string, body interface{}) (*http.Response, error) {
+	var reader io.Reader
 	if body != nil {
-		payload, _ = json.Marshal(body)
+		data, _ := json.Marshal(body)
+		reader = bytes.NewReader(data)
 	}
-
-	// body 只能读一次，重试时要重建 reader，所以从 payload 现造
-	do := func() (*http.Response, []byte, error) {
-		var r io.Reader
-		if payload != nil {
-			r = bytes.NewReader(payload)
-		}
-		req, err := http.NewRequest(method, urlStr, r)
-		if err != nil {
-			return nil, nil, err
-		}
-		req.Header.Set("User-Agent", browserUA)
-		req.Header.Set("Accept", "application/json")
-		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-		req.Header.Set("Content-Type", "application/json")
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		resp, err := httpClient.Do(req)
-		if err != nil {
-			return nil, nil, err
-		}
-		data, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		return resp, data, nil
-	}
-
-	resp, data, err := do()
+	req, err := http.NewRequest(method, urlStr, reader)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if isBotBlocked(resp, data) {
-		// __test cookie 过期或被重置 → 重新握手再试
-		handshake(apiBase(urlStr))
-		resp2, data2, err2 := do()
-		if err2 == nil {
-			return resp2, data2, nil
-		}
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	return resp, data, nil
-}
-
-/** 从完整 URL 取出后端根地址 */
-func apiBase(urlStr string) string {
-	if u, err := url.Parse(urlStr); err == nil && u.Scheme != "" && u.Host != "" {
-		return u.Scheme + "://" + u.Host
-	}
-	return DEFAULT_API
-}
-
-/** 是否开启调试输出（GOOSEHOST_DEBUG=1） */
-func debugOn() bool {
-	v := os.Getenv("GOOSEHOST_DEBUG")
-	return v != "" && v != "0" && v != "false"
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-/** 哪些命令会真的发 HTTP 请求（需要提前握手拿 cookie） */
-func needsNetwork(cmd string) bool {
-	switch cmd {
-	case "help", "--help", "-h", "version", "--version", "-v",
-		"profiles", "instances", "switch", "logout":
-		return false
-	}
-	return true
+	return httpClient.Do(req)
 }
 
 func mustAPI(method, urlStr, token string, body interface{}) (*http.Response, []byte) {
-	resp, data, err := apiRequestAuto(method, urlStr, token, body)
+	resp, err := apiRequest(method, urlStr, token, body)
 	if err != nil {
 		printError("请求错误: " + err.Error())
 		os.Exit(1)
 	}
-	if isBotBlocked(resp, data) {
-		printError("被主机的浏览器安全系统拦截（HTTP " + itoa(resp.StatusCode) + "）")
-		fmt.Println(c("  "+apiBase(urlStr)+" 要求访问方能执行 JS 并接受 cookie，", cDim))
-		fmt.Println(c("  命令行工具默认会被挡。已自动重试过一次仍失败。", cDim))
-		if resp.StatusCode == 200 {
-			fmt.Println(c("  注意：这次返回的是 200 但内容是 HTML —— 挑战页靠 JS 跳转，", cDim))
-			fmt.Println(c("  不报错只给错内容，最容易误判成「解析响应失败」。", cDim))
-		}
-		fmt.Println(c("  根治办法：把这个域名接入 Cloudflare（官方认可的绕过方式）。", cDim))
-		if debugOn() {
-			fmt.Println(c("  —— 响应原文前 300 字节 ——", cDim))
-			fmt.Println(string(data[:minInt(len(data), 300)]))
-		}
-		os.Exit(1)
-	}
+	data, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
 	if resp.StatusCode == 401 {
 		printError("API 密钥无效或已被吊销（401）")
 		os.Exit(1)
@@ -853,21 +658,7 @@ func cmdLogin(args []string, api string) {
 	}
 	var user map[string]interface{}
 	if json.Unmarshal(data, &user) != nil {
-		// 到这里说明状态码是 200 但 body 不是 JSON。
-		// 十有八九是安全层的 JS 挑战页（返回 200 + HTML），
-		// 别再笼统报「解析响应失败」了 —— 那会让人以为是后端坏了。
-		if looksLikeHTML(data) {
-			printError("被主机的浏览器安全系统拦截（返回 200 但内容是 HTML）")
-			fmt.Println(c("  "+api+" 的安全层要求访问方能执行 JS 并接受 cookie。", cDim))
-			fmt.Println(c("  它这次没返回 403，而是塞了一段靠 JS 跳转的 HTML，", cDim))
-			fmt.Println(c("  所以看起来像「成功」，实际密钥根本没被校验。", cDim))
-			fmt.Println(c("  根治办法：把 "+apiBase(api)+" 接入 Cloudflare（官方认可的绕过方式）。", cDim))
-			os.Exit(1)
-		}
-		printError("解析响应失败：后端返回的不是 JSON")
-		if debugOn() {
-			fmt.Println(string(data[:minInt(len(data), 300)]))
-		}
+		printError("解析响应失败")
 		os.Exit(1)
 	}
 	if err := saveToken(*key, user); err != nil {
@@ -1847,13 +1638,6 @@ func main() {
 	if cmd == "--version" || cmd == "-v" || cmd == "version" {
 		fmt.Println("goosehost " + Version)
 		return
-	}
-
-	// 开工前先骗一枚 __test cookie：InfinityFree 的浏览器安全系统要求
-	// 访问方接受 cookie，CLI 默认会被 403 挡在 PHP 之外。
-	// 只对会真正发请求的命令做，help/version 之类不必浪费一次往返。
-	if needsNetwork(cmd) {
-		handshake(api)
 	}
 
 	switch cmd {
