@@ -365,22 +365,60 @@ var httpClient = &http.Client{
 	Jar:     cookieJar,
 }
 
-/** 被安全层拦下的响应特征 */
-func isBotBlocked(resp *http.Response, data []byte) bool {
-	if resp != nil && resp.StatusCode == 403 {
-		s := string(data)
-		// openresty 的 JSON 体 / 经典 HTML 提示页都算
-		if strings.Contains(s, "policy_default_denied") ||
-			strings.Contains(s, "Request denied") ||
-			strings.Contains(s, "requires Javascript") ||
-			strings.Contains(s, "requires JavaScript") {
-			return true
-		}
-		// 403 且 body 是 HTML（PHP 接口只会返回 JSON）也判定为被拦
-		if strings.HasPrefix(strings.TrimSpace(s), "<") {
-			return true
-		}
+/**
+ * 响应体是不是 HTML。
+ * 后端所有接口都返回 JSON，拿到 HTML 就说明请求没到 PHP ——
+ * 一定是被安全层挡回来了。
+ */
+func looksLikeHTML(data []byte) bool {
+	s := strings.TrimSpace(string(data))
+	if s == "" {
+		return false
 	}
+	// <!DOCTYPE / <html / <head 等开头
+	if strings.HasPrefix(s, "<") {
+		return true
+	}
+	// 有些挑战页前面会夹点空白或 BOM
+	if i := strings.Index(s, "<"); i >= 0 && i < 8 {
+		return true
+	}
+	return false
+}
+
+/**
+ * 被安全层拦下的响应特征。
+ *
+ * 关键：InfinityFree 的挑战页【不一定返回 403】。
+ * 它也经常返回 200 + 一段靠 JS 跳转的 HTML（"This site requires Javascript to work"）。
+ * 只认 403 会漏掉这种情况 —— 表现为请求"成功"了，但 body 是 HTML，
+ * 于是走到 json.Unmarshal 才炸，报出莫名其妙的「解析响应失败」。
+ */
+func isBotBlocked(resp *http.Response, data []byte) bool {
+	if resp == nil {
+		return false
+	}
+	s := string(data)
+
+	// 1. 403 一律按拦截处理（业务接口不会主动返 403）
+	if resp.StatusCode == 403 {
+		return true
+	}
+
+	// 2. 经典拦截页文案
+	if strings.Contains(s, "policy_default_denied") ||
+		strings.Contains(s, "Request denied") ||
+		strings.Contains(s, "requires Javascript") ||
+		strings.Contains(s, "requires JavaScript") ||
+		strings.Contains(s, "__test") {
+		return true
+	}
+
+	// 3. 期望 JSON 却拿到 HTML —— 无论状态码，都算被拦
+	if looksLikeHTML(data) {
+		return true
+	}
+
 	return false
 }
 
@@ -395,6 +433,7 @@ func handshake(api string) {
 	}
 	req.Header.Set("User-Agent", browserUA)
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
 	if resp, err := httpClient.Do(req); err == nil {
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
@@ -419,6 +458,7 @@ func apiRequestAuto(method, urlStr, token string, body interface{}) (*http.Respo
 		}
 		req.Header.Set("User-Agent", browserUA)
 		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
@@ -455,6 +495,41 @@ func apiBase(urlStr string) string {
 	return DEFAULT_API
 }
 
+/** 是否开启调试输出（GOOSEHOST_DEBUG=1） */
+func debugOn() bool {
+	v := os.Getenv("GOOSEHOST_DEBUG")
+	return v != "" && v != "0" && v != "false"
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 /** 哪些命令会真的发 HTTP 请求（需要提前握手拿 cookie） */
 func needsNetwork(cmd string) bool {
 	switch cmd {
@@ -472,10 +547,18 @@ func mustAPI(method, urlStr, token string, body interface{}) (*http.Response, []
 		os.Exit(1)
 	}
 	if isBotBlocked(resp, data) {
-		printError("被主机的浏览器安全系统拦截（403）")
+		printError("被主机的浏览器安全系统拦截（HTTP " + itoa(resp.StatusCode) + "）")
 		fmt.Println(c("  "+apiBase(urlStr)+" 要求访问方能执行 JS 并接受 cookie，", cDim))
 		fmt.Println(c("  命令行工具默认会被挡。已自动重试过一次仍失败。", cDim))
+		if resp.StatusCode == 200 {
+			fmt.Println(c("  注意：这次返回的是 200 但内容是 HTML —— 挑战页靠 JS 跳转，", cDim))
+			fmt.Println(c("  不报错只给错内容，最容易误判成「解析响应失败」。", cDim))
+		}
 		fmt.Println(c("  根治办法：把这个域名接入 Cloudflare（官方认可的绕过方式）。", cDim))
+		if debugOn() {
+			fmt.Println(c("  —— 响应原文前 300 字节 ——", cDim))
+			fmt.Println(string(data[:minInt(len(data), 300)]))
+		}
 		os.Exit(1)
 	}
 	if resp.StatusCode == 401 {
@@ -770,7 +853,21 @@ func cmdLogin(args []string, api string) {
 	}
 	var user map[string]interface{}
 	if json.Unmarshal(data, &user) != nil {
-		printError("解析响应失败")
+		// 到这里说明状态码是 200 但 body 不是 JSON。
+		// 十有八九是安全层的 JS 挑战页（返回 200 + HTML），
+		// 别再笼统报「解析响应失败」了 —— 那会让人以为是后端坏了。
+		if looksLikeHTML(data) {
+			printError("被主机的浏览器安全系统拦截（返回 200 但内容是 HTML）")
+			fmt.Println(c("  "+api+" 的安全层要求访问方能执行 JS 并接受 cookie。", cDim))
+			fmt.Println(c("  它这次没返回 403，而是塞了一段靠 JS 跳转的 HTML，", cDim))
+			fmt.Println(c("  所以看起来像"成功"，实际密钥根本没被校验。", cDim))
+			fmt.Println(c("  根治办法：把 "+apiBase(api)+" 接入 Cloudflare（官方认可的绕过方式）。", cDim))
+			os.Exit(1)
+		}
+		printError("解析响应失败：后端返回的不是 JSON")
+		if debugOn() {
+			fmt.Println(string(data[:minInt(len(data), 300)]))
+		}
 		os.Exit(1)
 	}
 	if err := saveToken(*key, user); err != nil {
