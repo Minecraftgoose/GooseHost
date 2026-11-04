@@ -391,7 +391,7 @@ func looksLikeHTML(data []byte) bool {
  *
  * 关键：InfinityFree 的挑战页【不一定返回 403】。
  * 它也经常返回 200 + 一段靠 JS 跳转的 HTML（"This site requires Javascript to work"）。
- * 只认 403 会漏掉这种情况 —— 表现为请求"成功"了，但 body 是 HTML，
+ * 只认 403 会漏掉这种情况 —— 表现为请求「成功」了，但 body 是 HTML，
  * 于是走到 json.Unmarshal 才炸，报出莫名其妙的「解析响应失败」。
  */
 func isBotBlocked(resp *http.Response, data []byte) bool {
@@ -860,7 +860,7 @@ func cmdLogin(args []string, api string) {
 			printError("被主机的浏览器安全系统拦截（返回 200 但内容是 HTML）")
 			fmt.Println(c("  "+api+" 的安全层要求访问方能执行 JS 并接受 cookie。", cDim))
 			fmt.Println(c("  它这次没返回 403，而是塞了一段靠 JS 跳转的 HTML，", cDim))
-			fmt.Println(c("  所以看起来像"成功"，实际密钥根本没被校验。", cDim))
+			fmt.Println(c("  所以看起来像「成功」，实际密钥根本没被校验。", cDim))
 			fmt.Println(c("  根治办法：把 "+apiBase(api)+" 接入 Cloudflare（官方认可的绕过方式）。", cDim))
 			os.Exit(1)
 		}
