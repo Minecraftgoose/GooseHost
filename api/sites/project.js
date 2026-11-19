@@ -6,6 +6,7 @@ import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
+import { runInBackground } from '../utils/request-context.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -56,7 +57,9 @@ const MIME = {
   wasm: 'application/wasm',
 };
 
-const MAX_FILES = 50;
+// 防爆限制：上传循环里每个文件一次 PUT，Workers 单次请求的子请求有上限。
+// 30 个 PUT + 失败回滚的 1 次批量 remove + 删记录 1 次 + 前置校验，留足余量。
+const MAX_FILES = 30;
 const MAX_FILE_SIZE = 200 * 1024;      // 单文件 200KB
 const MAX_TOTAL = 2 * 1024 * 1024;     // 总 2MB
 const MAX_ZIP_B64 = 3 * 1024 * 1024;   // base64 后 zip 上限，约 2.2MB 原始
@@ -219,17 +222,16 @@ export async function handleServeProject(request, env, slug, subPath) {
     const res = await fetch(storageUrl(env, storagePath), { headers: anonHeaders });
     if (!res.ok) continue;
     if (cand === 'index.html' || cand === 'index.md') {
-      try {
-        await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/increment_visit`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ p_name: slug }),
-        });
-      } catch (e) {}
+      // 与页面内容无关的计数：放到响应之后，不计入 TTFB
+      await runInBackground(request, () => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/increment_visit`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ p_name: slug }),
+      }));
     }
     const dot = cand.lastIndexOf('.');
     const ext = dot === -1 ? '' : cand.slice(dot + 1).toLowerCase();

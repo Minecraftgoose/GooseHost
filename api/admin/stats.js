@@ -1,49 +1,26 @@
-// ===== 管理员 - 统计信息 =====
+// ===== 管理员 - 概览统计 =====
+//
+// v2：public.admin_overview_stats() 一次 SQL 出全部数字 + 最近站点/用户，
+// 不再「拉全量用户 + 拉全量站点 → 三轮遍历 → 排序取前 6」。
 
-import { isAdmin } from '../utils/jwt.js';
-import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
+import { requireAdmin, overviewStats } from '../utils/admin-data.js';
+
+export async function adminStatsCore(supabase, env, sp = new URLSearchParams()) {
+  return await overviewStats(supabase, env);
+}
 
 export async function handleAdminStats(request, env, corsHeaders) {
-  if (!await isAdmin(request, env)) {
-    return jsonResp({ error: 'Admin only' }, 403, corsHeaders);
-  }
+  const denied = await requireAdmin(request, env, corsHeaders);
+  if (denied) return denied;
 
   try {
-    const supabase = makeSupabase(env);
-
-    const { data, error } = await supabase.rpc('get_site_stats');
-
-    if (error) {
-      console.error('RPC get_site_stats failed, falling back:', error.message);
-      
-      // 回退到原来的方式
-      const { data: sites, error: sitesError } = await supabase
-        .from('gh_site')
-        .select('id, created_at, owner_id');
-
-      if (sitesError) throw sitesError;
-
-      const uniqueOwners = new Set(sites?.map(s => s.owner_id) || []);
-      const today = new Date().toISOString().split('T')[0];
-      const sitesToday = sites?.filter(s => s.created_at.startsWith(today)).length || 0;
-
-      return jsonResp({
-        totalSites: sites?.length || 0,
-        totalUsers: uniqueOwners.size,
-        sitesToday
-      }, 200, corsHeaders);
-    }
-
-    // RPC 返回的是数组，取第一条
-    const stats = Array.isArray(data) ? data[0] : data;
-
-    return jsonResp({
-      totalSites: parseInt(stats?.total_sites) || 0,
-      totalUsers: parseInt(stats?.total_users) || 0,
-      sitesToday: parseInt(stats?.sites_today) || 0
-    }, 200, corsHeaders);
+    const { makeSupabase } = await import('../utils/supabase.js');
+    const sp = new URL(request.url).searchParams;
+    return jsonResp(await adminStatsCore(makeSupabase(env), env, sp), 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    console.error('[admin-stats] failed:', err.message);
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+      err.status || 502, corsHeaders);
   }
 }

@@ -2,6 +2,9 @@
 
 import { getCorsHeaders } from './utils/cors.js';
 import { jsonResp } from './utils/response.js';
+import { bindRequestContext } from './utils/request-context.js';
+import { evaluateBlock, getClientIp } from './utils/block-rules.js';
+import { recordBlockHit } from './utils/block-audit.js';
 
 import { handleRegister } from './auth/register.js';
 import { handleLogin } from './auth/login.js';
@@ -25,16 +28,20 @@ import { handleServeSite } from './sites/serve.js';
 import { handleServeProject } from './sites/project.js';
 
 import { handleAdminStats } from './admin/stats.js';
-import { handleAdminUsers } from './admin/users.js';
+import { handleAdminUsers, handleAdminUserDetail } from './admin/users.js';
 import { handleAdminSites } from './admin/sites.js';
 import { handleAdminSiteDetail, handleAdminSiteUpdate } from './admin/site-detail.js';
 import { handleAdminDeleteUser, handleAdminDeleteSite } from './admin/delete-user.js';
+import { handleAdminBanUser, handleAdminBatchUsers, handleAdminBatchSites } from './admin/batch.js';
+import { handleAdminCleanupOrphans } from './admin/cleanup-orphans.js';
+import { handleAdminBlockRules } from './admin/block-rules.js';
 import { handleAdminSyncEmails } from './admin/sync-emails.js';
-import { handleGetAnnouncement, handleAdminAnnouncement } from './admin/announcement.js';
+import { handleGetAnnouncement, handleAdminGetAnnouncement, handleAdminAnnouncement } from './admin/announcement.js';
 import { handlePublicStats } from './admin/public-stats.js';
 import {
   handleAdminPlayPosts,
   handleAdminPlayComments,
+  handleAdminPlayPostDetail,
   handleAdminDeletePlayPost,
   handleAdminDeletePlayComment,
   handleAdminPlayStats
@@ -70,9 +77,12 @@ import {
 
 // ===== Workers Entry =====
 function makeHandler(inner) {
-  return async (request, env) => {
+  return async (request, env, ctx) => {
+    // 绑定执行上下文：让「访问计数」等非关键写操作可在响应后完成，
+    // 而不是把一次跨网 RPC 计入用户的 TTFB。
+    bindRequestContext(request, ctx);
     try {
-      return await inner(request, env);
+      return await inner(request, env, ctx);
     } catch (e) {
       const url = (() => { try { return new URL(request.url); } catch { return null; } })();
       const pathname = url ? url.pathname : '?';
@@ -84,6 +94,10 @@ function makeHandler(inner) {
       // 兜底：必须带上 CORS 头，否则浏览器只会看到
       // "CORS 头缺少 Access-Control-Allow-Origin"，把真实错误掩盖掉。
       // 生产响应体只返回 requestId，堆栈走日志查。
+      // 数据库函数没装时给出可执行的指引，而不是一句笼统的 500
+      if (e && e.missingMigration) {
+        return jsonResp({ error: e.message, migration: 'sql/admin_perf.sql' }, 503, getCorsHeaders(request, env));
+      }
       const reqId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'n/a';
       return jsonResp({ error: '服务端内部错误', requestId: reqId }, 500, getCorsHeaders(request, env));
     }
@@ -98,6 +112,26 @@ export default {
 
     if (method === 'OPTIONS') {
       return new Response('', { status: 200, headers: corsHeaders });
+    }
+
+    // === 访问控制统一拦截层 ===
+    // 顺序固定：CORS → IP 硬封（最便宜）→ 限流 → 鉴权 → 业务。
+    // 公开站点访问 /s/ /p/ /md/ 默认不拦（误伤正常读者），
+    // 规则管理接口自身不拦（避免管理员把自己锁在后台外）。
+    {
+      const verdict = await evaluateBlock(request, env, url.pathname, pathParts);
+      if (verdict) {
+        recordBlockHit(request, env, {
+          rule: verdict.rule, kind: verdict.kind,
+          actorRaw: getClientIp(request), path: url.pathname,
+        });
+        if (verdict.mode === 'block') {
+          return jsonResp({ error: '访问被拒绝' }, 403, corsHeaders);
+        }
+        console.info('[block] observe 命中:', {
+          ruleId: verdict.rule.id, value: verdict.rule.value, path: url.pathname,
+        });
+      }
     }
 
     // === 公开路由 ===
@@ -262,9 +296,14 @@ export default {
       return await handleAdminStats(request, env, corsHeaders);
     }
 
-    // GET /api/admin/users - 用户列表
+    // GET /api/admin/users - 用户列表（Auth Admin API）
     if (url.pathname === '/api/admin/users' && method === 'GET') {
       return await handleAdminUsers(request, env, corsHeaders);
+    }
+
+    // GET /api/admin/users/:uid - 用户详情（SPA 钻取页：含名下站点）
+    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'users' && pathParts[3] && !pathParts[4] && method === 'GET') {
+      return await handleAdminUserDetail(request, env, corsHeaders, pathParts[3]);
     }
 
     // GET /api/admin/sites - 站点列表
@@ -292,14 +331,44 @@ export default {
       return await handleAdminDeleteUser(request, env, corsHeaders);
     }
 
-    // DELETE /api/admin/user/:userId - 删除用户
-    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'user' && pathParts[3] && !pathParts[4] && method === 'DELETE') {
-      return await handleAdminDeleteUser(request, env, corsHeaders);
+    // POST /api/admin/ban-user - 封禁 / 解封单个用户（Auth Admin updateUserById）
+    if (url.pathname === '/api/admin/ban-user' && method === 'POST') {
+      return await handleAdminBanUser(request, env, corsHeaders);
     }
 
-    // POST /api/admin/sync-emails - 同步邮箱
+    // POST /api/admin/batch-users - 批量封禁 / 解封 / 删除用户
+    if (url.pathname === '/api/admin/batch-users' && method === 'POST') {
+      return await handleAdminBatchUsers(request, env, corsHeaders);
+    }
+
+    // POST /api/admin/batch-sites - 批量删除站点（列表行内可直接删，不必进详情）
+    if (url.pathname === '/api/admin/batch-sites' && method === 'POST') {
+      return await handleAdminBatchSites(request, env, corsHeaders);
+    }
+
+    // POST /api/admin/cleanup-orphans - 历史孤儿文件清理（默认 dryRun 预览）
+    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'cleanup-orphans' && !pathParts[3] && method === 'POST') {
+      return await handleAdminCleanupOrphans(request, env, corsHeaders);
+    }
+
+    // /api/admin/block-rules[/:id | /hits | /refresh] - IP / CIDR / 邮箱后缀封锁
+    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'block-rules' && !pathParts[4]) {
+      return await handleAdminBlockRules(request, env, corsHeaders, pathParts[3] || '');
+    }
+
+    // DELETE /api/admin/user/:userId - 删除用户（路径参数版）
+    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'user' && pathParts[3] && !pathParts[4] && method === 'DELETE') {
+      return await handleAdminDeleteUser(request, env, corsHeaders, pathParts[3]);
+    }
+
+    // POST /api/admin/sync-emails - 同步邮箱（兼容旧映射）
     if (url.pathname === '/api/admin/sync-emails' && method === 'POST') {
       return await handleAdminSyncEmails(request, env, corsHeaders);
+    }
+
+    // GET /api/admin/announcement - 当前公告 + 历史
+    if (url.pathname === '/api/admin/announcement' && method === 'GET') {
+      return await handleAdminGetAnnouncement(request, env, corsHeaders);
     }
 
     // POST /api/admin/announcement - 发公告/清公告
@@ -322,6 +391,12 @@ export default {
     // GET /api/admin/play/comments - 广场评论列表
     if (url.pathname === '/api/admin/play/comments' && method === 'GET') {
       return await handleAdminPlayComments(request, env, corsHeaders);
+    }
+
+    // GET /api/admin/play/post/:id - 帖子详情（含评论）
+    if (pathParts[0] === 'api' && pathParts[1] === 'admin' && pathParts[2] === 'play'
+        && pathParts[3] === 'post' && pathParts[4] && !pathParts[5] && method === 'GET') {
+      return await handleAdminPlayPostDetail(request, env, corsHeaders, pathParts[4]);
     }
 
     // DELETE /api/admin/play/post/:id - 删除帖子

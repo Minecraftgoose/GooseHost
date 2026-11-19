@@ -1,125 +1,81 @@
-// ===== 管理员 - 用户列表=====
+// ===== 管理员 - 用户（Auth Admin API / Postgres RPC 为唯一事实来源）=====
+//
+// GET /api/admin/users       用户列表：邮箱/名字/UID/注册时间/最后登录时间/站点数
+// GET /api/admin/users/:uid  用户详情：Auth 用户 + 名下站点 + 汇总（SPA 详情页钻取）
+//
+// v2：列表由 public.admin_user_page() 在数据库内完成搜索/排序/分页/站点数聚合，
+// 一次 RPC 返回当前页，不再把全量用户与全量站点搬进 Worker 内存。
 
-import { isAdmin } from '../utils/jwt.js';
-import { makeSupabase } from '../utils/supabase.js';
-import { fetchEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
-import { getPublicBaseUrl } from '../utils/site-url.js';
+import {
+  UUID_RE,
+  requireAdmin, parseTime,
+  publicUser, listUsersPage, fetchOwnerSites, siteView,
+} from '../utils/admin-data.js';
 
-function buildSiteUrl(s) {
-  if (s.type === 'md') {
-    return `/md/${encodeURIComponent(s.name)}`;
-  } else if (s.type === 'project') {
-    return `/p/${encodeURIComponent(s.name)}`;
-  } else {
-    return `/s/${encodeURIComponent(s.name)}`;
+/** 纯逻辑，便于无网络自测 */
+export async function listAdminUsersCore(supabase, env, sp) {
+  return await listUsersPage(supabase, sp);
+}
+
+/** 纯逻辑，便于无网络自测 */
+export async function adminUserDetailCore(supabase, env, uid) {
+  const { data, error } = await supabase.auth.admin.getUserById(uid);
+  if (error) throw new Error(`Supabase Auth getUserById 失败: ${error.message || error}`);
+  // supabase-js v2 返回 { data: { user } }；兼容个别版本直接返回 user
+  const raw = data?.user || data;
+  const user = publicUser(raw);
+  if (!user?.uid) throw new Error('用户不存在');
+
+  const rows = await fetchOwnerSites(supabase, uid);
+  const owners = new Map([[uid, user]]);
+  const sites = rows.map(r => siteView(r, owners, env));
+
+  const byType = { html: 0, md: 0, project: 0 };
+  let totalVisits = 0;
+  let lastCreatedAt = null;
+  for (const s of sites) {
+    const t = byType[s.type] === undefined ? 'html' : s.type;
+    byType[t] = (byType[t] || 0) + 1;
+    totalVisits += s.visitCount;
+    if (!lastCreatedAt || parseTime(s.createdAt) > parseTime(lastCreatedAt)) lastCreatedAt = s.createdAt;
   }
+
+  return {
+    user,
+    sites,
+    summary: { siteCount: sites.length, byType, totalVisits, lastCreatedAt },
+  };
 }
 
 export async function handleAdminUsers(request, env, corsHeaders) {
-  if (!await isAdmin(request, env)) {
-    return jsonResp({ error: 'Admin only' }, 403, corsHeaders);
-  }
-
-  const urlParams = new URL(request.url).searchParams;
-  const limit = Math.min(100, Math.max(1, parseInt(urlParams.get('limit')) || 50));
-  const offsetParam = urlParams.get('offset');
-  const offset = offsetParam !== null
-    ? Math.max(0, parseInt(offsetParam) || 0)
-    : (Math.max(1, parseInt(urlParams.get('page')) || 1) - 1) * limit;
-  const page = Math.floor(offset / limit) + 1;
+  const denied = await requireAdmin(request, env, corsHeaders);
+  if (denied) return denied;
 
   try {
-    const supabase = makeSupabase(env);
-    const emailMap = await fetchEmailMap(env);
-
-    const { data, error } = await supabase
-      .rpc('get_users_paginated', { p_limit: limit, p_offset: offset });
-
-    if (error) {
-      console.error('RPC get_users_paginated failed, falling back:', error.message);
-      
-      const { data: allSites, error: sitesError } = await supabase
-        .from('gh_site')
-        .select('owner_id, name, created_at')
-        .order('created_at', { ascending: false });
-
-      if (sitesError) {
-        return jsonResp({ error: 'DB error: ' + sitesError.message }, 500, corsHeaders);
-      }
-
-      const owners = {};
-      const ownerOrder = [];
-
-      allSites?.forEach(s => {
-        if (!owners[s.owner_id]) {
-          owners[s.owner_id] = {
-            id: s.owner_id,
-            email: emailMap[s.owner_id] || s.owner_id,
-            siteCount: 0,
-            sites: [],
-            createdAt: s.created_at,
-          };
-          ownerOrder.push(s.owner_id);
-        }
-        owners[s.owner_id].sites.push({ 
-          name: s.name, 
-          url: `${getPublicBaseUrl(env)}${buildSiteUrl(s.name)}` 
-        });
-        owners[s.owner_id].siteCount++;
-        if (new Date(s.created_at) < new Date(owners[s.owner_id].createdAt)) {
-          owners[s.owner_id].createdAt = s.created_at;
-        }
-      });
-
-      const all = ownerOrder.map(id => owners[id]);
-
-      return jsonResp({
-        users: all.slice(offset, offset + limit),
-        pagination: { page, limit, total: all.length, hasMore: offset + limit < all.length }
-      }, 200, corsHeaders);
-    }
-
-    const rows = data || [];
-
-    // 修复分页总数：之前 map 后的对象里没有 total_count 字段，
-    // `users[0]?.total_count` 恒为 undefined → 退化成 users.length（= 每页条数 50），
-    // 于是 total 永远等于一页大小，66 个用户也只显示 50 条且没有第 2 页。
-    // 现在先把 RPC 返回的 total_count 透传出来，再单独取总数并剔除，避免污染用户对象。
-    const users = rows.map(row => ({
-      id: row.owner_id,
-      email: row.email,
-      siteCount: parseInt(row.site_count),
-      createdAt: row.created_at,
-      totalCount: parseInt(row.total_count ?? row.total ?? row.full_count, 10),
-      sites: (row.sites || []).map(s => ({
-        name: s.name,
-        type: s.type,
-        url: `${getPublicBaseUrl(env)}${buildSiteUrl(s)}`
-      }))
-    }));
-
-    const firstTotal = users.length > 0 ? users[0].totalCount : NaN;
-    let totalCount = Number.isFinite(firstTotal) && firstTotal > 0 ? firstTotal : 0;
-
-    // 兜底：RPC 没返回 total_count 时，按「本页是否已满」保守估算，
-    // 保证至少还能翻到下一页，不会把总数锁死在一页大小上。
-    if (!totalCount) {
-      totalCount = offset + users.length + (users.length >= limit ? 1 : 0);
-    }
-
-    users.forEach(u => delete u.totalCount);
-
-    return jsonResp({
-      users,
-      pagination: {
-        page,
-        limit,
-        total: totalCount,
-        hasMore: offset + users.length < totalCount
-      }
-    }, 200, corsHeaders);
+    const { makeSupabase } = await import('../utils/supabase.js');
+    const sp = new URL(request.url).searchParams;
+    return jsonResp(await listAdminUsersCore(makeSupabase(env), env, sp), 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    console.error('[admin-users] failed:', err.message);
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+      err.status || 502, corsHeaders);
+  }
+}
+
+export async function handleAdminUserDetail(request, env, corsHeaders, uid) {
+  const denied = await requireAdmin(request, env, corsHeaders);
+  if (denied) return denied;
+
+  if (!uid || !UUID_RE.test(uid)) {
+    return jsonResp({ error: '无效的用户 UID' }, 400, corsHeaders);
+  }
+
+  try {
+    const { makeSupabase } = await import('../utils/supabase.js');
+    return jsonResp(await adminUserDetailCore(makeSupabase(env), env, uid), 200, corsHeaders);
+  } catch (err) {
+    console.error('[admin-user-detail] failed:', uid, err.message);
+    return jsonResp({ error: err.message }, err.status || 502, corsHeaders);
   }
 }

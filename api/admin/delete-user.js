@@ -1,147 +1,57 @@
-﻿// ===== 管理员 - 删除用户及站点 =====
+// ===== 管理员 - 删除用户及站点 =====
+//
+// 具体动作已抽到 api/utils/admin-actions.js，单项接口与批量接口共用同一份实现，
+// 不会再出现「列表删一套、批量删另一套」的分叉。
+// 新增自保：禁止删除当前登录的管理员账号。
 
-import { isAdmin } from '../utils/jwt.js';
-import { makeSupabase } from '../utils/supabase.js';
-import { fetchEmailMap, saveEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
+import { requireAdminContext, UUID_RE } from '../utils/admin-data.js';
+import { deleteSiteCore, deleteUserCore } from '../utils/admin-actions.js';
 
-export async function handleAdminDeleteUser(request, env, corsHeaders) {
-  if (!await isAdmin(request, env)) {
-    return jsonResp({ error: 'Admin only' }, 403, corsHeaders);
-  }
+const SELF_BLOCK = '不能删除当前登录的管理员账号';
 
-  let targetUserId;
-  try {
-    const body = await request.json();
-    targetUserId = body?.userId;
-  } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+// 删除单个站点（管理员）
+export async function handleAdminDeleteSite(request, env, corsHeaders) {
+  const { denied } = await requireAdminContext(request, env, corsHeaders);
+  if (denied) return denied;
 
-  if (!targetUserId) {
-    return jsonResp({ error: 'Missing userId' }, 400, corsHeaders);
+  let body;
+  try { body = await request.json(); } catch {
+    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
   }
-
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
-    return jsonResp({ error: '无效的用户ID格式' }, 400, corsHeaders);
-  }
+  const siteName = String(body?.siteName || body?.slug || '').trim();
+  if (!siteName) return jsonResp({ error: 'Missing siteName' }, 400, corsHeaders);
 
   try {
-    const supabase = makeSupabase(env);
-
-    const { data: sites, error: fetchError } = await supabase
-      .from('gh_site')
-      .select('name, type')
-      .eq('owner_id', targetUserId);
-
-    if (fetchError) {
-      console.error('获取用户站点失败:', fetchError.message);
-    }
-
-    if (sites?.length) {
-      const { error: delError } = await supabase
-        .from('gh_site')
-        .delete()
-        .eq('owner_id', targetUserId);
-      if (delError) {
-        console.error('删除站点记录失败:', delError.message);
-      }
-    }
-
-    if (sites?.length) {
-      for (const site of sites) {
-        const siteName = site.name;
-        const isMarkdown = site.type === 'md';
-        const bucket = isMarkdown ? 'md' : 'sites';
-        const filePath = isMarkdown 
-          ? `${targetUserId}/${siteName}/index.md` 
-          : `${targetUserId}/${siteName}/index.html`;
-
-        try {
-          await supabase.storage.from(bucket).remove([filePath]);
-        } catch (err) {
-          console.error(`删除存储文件失败: ${bucket}/${filePath}`, err.message);
-        }
-      }
-    }
-
-    const { error: authError } = await supabase.auth.admin.deleteUser(targetUserId);
-    if (authError) {
-      console.error('删除 Auth 用户失败:', authError.message);
-      return jsonResp({ error: '删除 Auth 用户失败: ' + authError.message }, 500, corsHeaders);
-    }
-
-    try {
-      const map = await fetchEmailMap(env);
-      if (map[targetUserId]) {
-        delete map[targetUserId];
-        await saveEmailMap(env, map);
-      }
-    } catch (err) {
-      console.error('更新邮箱映射失败:', err.message);
-    }
-
-    return jsonResp({
-      success: true,
-      deletedSites: sites?.length || 0,
-      userId: targetUserId
-    }, 200, corsHeaders);
+    const { makeSupabase } = await import('../utils/supabase.js');
+    const r = await deleteSiteCore(makeSupabase(env), env, siteName);
+    return jsonResp({ success: true, ...r }, 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    console.error('[admin-delete-site] failed:', siteName, err.message);
+    return jsonResp({ error: err.message }, err.status || 500, corsHeaders);
   }
 }
 
-export async function handleAdminDeleteSite(request, env, corsHeaders) {
-  if (!await isAdmin(request, env)) {
-    return jsonResp({ error: 'Admin only' }, 403, corsHeaders);
-  }
+// 删除用户及其全部站点（管理员）
+// POST 走 body.userId，DELETE /api/admin/user/:userId 走路径参数
+export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackUserId) {
+  const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
+  if (denied) return denied;
 
-  let siteName;
-  try {
-    const body = await request.json();
-    siteName = body?.siteName || body?.slug || '';
-  } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  let body = null;
+  try { body = await request.json(); } catch { /* 允许无 body 的 DELETE */ }
+  const targetUserId = String(body?.userId || fallbackUserId || '').trim();
 
-  if (!siteName) {
-    return jsonResp({ error: 'Missing siteName' }, 400, corsHeaders);
-  }
+  if (!targetUserId) return jsonResp({ error: 'Missing userId' }, 400, corsHeaders);
+  if (!UUID_RE.test(targetUserId)) return jsonResp({ error: '无效的用户ID格式' }, 400, corsHeaders);
+  if (targetUserId === adminId) return jsonResp({ error: SELF_BLOCK }, 403, corsHeaders);
 
   try {
-    const supabase = makeSupabase(env);
-
-    const { data: site, error: fetchError } = await supabase
-      .from('gh_site')
-      .select('owner_id, type')
-      .eq('name', siteName)
-      .maybeSingle();
-
-    if (fetchError || !site) {
-      return jsonResp({ error: '站点不存在' }, 404, corsHeaders);
-    }
-
-    const { error: delError } = await supabase
-      .from('gh_site')
-      .delete()
-      .eq('name', siteName);
-
-    if (delError) throw delError;
-
-    const isMarkdown = site.type === 'md';
-    const bucket = isMarkdown ? 'md' : 'sites';
-    const filePath = isMarkdown 
-      ? `${site.owner_id}/${siteName}/index.md` 
-      : `${site.owner_id}/${siteName}/index.html`;
-
-    try {
-      await supabase.storage.from(bucket).remove([filePath]);
-    } catch (err) {
-      console.error('删除存储文件失败:', err.message);
-    }
-
-    return jsonResp({ success: true }, 200, corsHeaders);
+    const { makeSupabase } = await import('../utils/supabase.js');
+    const r = await deleteUserCore(makeSupabase(env), env, targetUserId);
+    return jsonResp({ success: true, userId: targetUserId, ...r }, 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    console.error('[admin-delete-user] failed:', targetUserId, err.message);
+    return jsonResp({ error: err.message, partial: true }, err.status || 500, corsHeaders);
   }
 }
