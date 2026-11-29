@@ -451,3 +451,40 @@ body {
     .pg-post-foot { gap: 14px; }
     .pg-cmt-children { margin-left: 6px; padding-left: 10px; }
 }
+
+/* ===== 嵌入 dashboard 的精简模式 ===== */
+html[data-embed="1"] .pg-navbar {
+    position: static;
+    height: auto;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 0;
+}
+html[data-embed="1"] .pg-nav-inner { max-width: none; height: auto; padding: 10px 0 0; }
+html[data-embed="1"] .pg-brand,
+html[data-embed="1"] .pg-nav-right { display: none; }
+html[data-embed="1"] .pg-search {
+    flex: 1 1 auto;
+    max-width: none;
+    margin: 0 10px;
+    background: rgba(2, 255, 142, 0.07);
+    border-color: rgba(2, 255, 142, 0.5);
+}
+html[data-embed="1"] .gh-theme-toggle { display: none !important; }
+html[data-embed="1"] .pg-layout {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    margin: 0;
+    padding: 10px 0 110px;
+    gap: 10px;
+}
+html[data-embed="1"] .pg-main { order: 2; width: 100%; }
+html[data-embed="1"] .pg-side { order: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 10px; }
+html[data-embed="1"] #meCard,
+html[data-embed="1"] .pg-side > .pg-card:not(.pg-actions) { display: none; }
+html[data-embed="1"] #actionCard { margin: 0; flex: 1 1 auto; }
+html[data-embed="1"] #actionCard .pg-btn { width: auto; margin: 0; }

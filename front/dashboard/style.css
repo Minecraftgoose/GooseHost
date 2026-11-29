@@ -1838,3 +1838,303 @@
             margin-left: 1px;
         }
         @keyframes tw-blink { 50% { opacity: 0; } }
+
+        /* ==========================================================
+           首页精选位：横向滑动图集（纯 CSS，配合 dashboard/showcase.js）
+           命名统一用 gh-showcase 前缀，与页面其它模块隔离。
+           ========================================================== */
+        .gh-showcase {
+            margin: 0 0 1.5rem;
+            padding: 1.25rem 1.25rem 1rem;
+            background: rgba(20, 35, 25, 0.8);
+            border: 1px solid var(--border, rgba(2, 255, 142, 0.15));
+            border-radius: 40px;
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        .gh-showcase[hidden] { display: none; }
+        .gh-showcase:hover {
+            box-shadow: 0 0 0 1px rgba(2, 255, 142, 0.35), 0 0 22px rgba(2, 255, 142, 0.12);
+            border-color: rgba(2, 255, 142, 0.3);
+        }
+
+        .gh-showcase-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 0.9rem;
+        }
+        .gh-showcase-label {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--color-fg, #eafff5);
+        }
+        .gh-showcase-mark {
+            width: 6px;
+            height: 18px;
+            border-radius: 6px;
+            flex: none;
+            background: var(--accent, #02ff8e);
+        }
+        .gh-showcase-nav { display: flex; gap: 0.5rem; flex: none; }
+        .gh-showcase-arrow {
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border, rgba(2, 255, 142, 0.15));
+            border-radius: 50%;
+            background: transparent;
+            color: var(--color-fg, #eafff5);
+            font-size: 1rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+        .gh-showcase-arrow:hover {
+            border-color: var(--accent, #02ff8e);
+            color: var(--accent, #02ff8e);
+            transform: translateY(-1px);
+        }
+        .gh-showcase-arrow:focus-visible { outline: 2px solid var(--accent, #02ff8e); outline-offset: 2px; }
+
+        .gh-showcase-track {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            border-radius: 24px;
+            outline: none;
+            cursor: grab;
+        }
+        .gh-showcase-track::-webkit-scrollbar { display: none; }
+        .gh-showcase-track:focus-visible { box-shadow: 0 0 0 2px var(--accent, #02ff8e); }
+        .gh-showcase-track.is-dragging {
+            cursor: grabbing;
+            scroll-behavior: auto;
+            scroll-snap-type: none;
+        }
+
+        .gh-showcase-slide {
+            position: relative;
+            flex: 0 0 100%;
+            scroll-snap-align: start;
+            display: block;
+            height: clamp(150px, 21vw, 270px);
+            border: 1px solid var(--border, rgba(2, 255, 142, 0.15));
+            border-radius: 24px;
+            overflow: hidden;
+            background: linear-gradient(120deg, rgba(2, 255, 142, 0.14), rgba(2, 255, 142, 0.03) 55%, rgba(0, 0, 0, 0.12));
+            color: inherit;
+            text-decoration: none;
+            user-select: none;
+        }
+        .gh-showcase-slide img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            pointer-events: none;
+            -webkit-user-drag: none;
+        }
+        .gh-showcase-caption {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            padding: 2.4rem 1.4rem 1.1rem;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+            color: #fff;
+            pointer-events: none;
+        }
+        .gh-showcase-caption strong { font-size: 1.05rem; font-weight: 600; }
+        .gh-showcase-caption span { font-size: 0.8rem; opacity: 0.82; }
+        .gh-showcase-slide.gh-fallback::after {
+            content: attr(data-fallback);
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: var(--color-fg, #eafff5);
+            font-size: 1rem;
+            opacity: 0.75;
+        }
+
+        .gh-showcase-dots {
+            display: flex;
+            justify-content: center;
+            gap: 0.45rem;
+            margin-top: 0.85rem;
+        }
+        .gh-showcase-dot {
+            width: 7px;
+            height: 7px;
+            padding: 0;
+            border: 0;
+            border-radius: 99px;
+            background: var(--border, rgba(2, 255, 142, 0.15));
+            opacity: 0.75;
+            cursor: pointer;
+            transition: width 0.25s ease, background 0.25s ease, opacity 0.25s ease;
+        }
+        .gh-showcase-dot.is-current {
+            width: 22px;
+            background: var(--accent, #02ff8e);
+            opacity: 1;
+        }
+        .gh-showcase.gh-single .gh-showcase-nav,
+        .gh-showcase.gh-single .gh-showcase-dots { display: none; }
+
+        /* 亮色主题 */
+        html[data-theme="light"][data-page="dashboard"] .gh-showcase {
+            background: #ffffff;
+            border-color: rgba(0, 0, 0, 0.08);
+            box-shadow: 0 6px 24px rgba(16, 35, 26, 0.06);
+        }
+        html[data-theme="light"][data-page="dashboard"] .gh-showcase:hover {
+            box-shadow: 0 8px 28px rgba(16, 35, 26, 0.12);
+            border-color: rgba(0, 122, 66, 0.28);
+        }
+        html[data-theme="light"][data-page="dashboard"] .gh-showcase-slide {
+            background: linear-gradient(120deg, rgba(0, 122, 66, 0.10), rgba(0, 122, 66, 0.02) 55%, rgba(0, 0, 0, 0.03));
+        }
+
+        @media (max-width: 768px) {
+            .gh-showcase { padding: 1rem 1rem 0.85rem; border-radius: 28px; }
+            .gh-showcase-slide { height: clamp(96px, 30vw, 150px); border-radius: 18px; background: #0a0f14; }
+            .gh-showcase-slide img { object-fit: contain; }
+            .gh-showcase-arrow { width: 30px; height: 30px; }
+            .gh-showcase-track { border-radius: 18px; }
+            .gh-showcase-caption strong { font-size: 0.92rem; }
+            .gh-showcase-caption span { font-size: 0.72rem; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .gh-showcase-track { scroll-behavior: auto; }
+            .gh-showcase-arrow, .gh-showcase, .gh-showcase-dot { transition: none; }
+        }
+
+        /* ===== 底部悬浮 tab 栏 ===== */
+        .main-layout { padding-top: 0; padding-bottom: 120px; }
+        .content { padding-bottom: 1rem; }
+
+        .gh-tabbar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(560px, calc(100% - 32px));
+            height: 64px;
+            display: flex;
+            align-items: stretch;
+            gap: 2px;
+            padding: 6px;
+            border: 1px solid rgba(2, 255, 142, 0.22);
+            border-radius: 999px;
+            background: rgba(10, 20, 15, 0.94);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+            z-index: 900;
+        }
+
+        .gh-tab {
+            position: relative;
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 0 2px;
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.58);
+            z-index: 1;
+            font-family: inherit;
+            cursor: pointer;
+            overflow: hidden;
+            transition: color 0.18s ease, background 0.18s ease;
+        }
+        .gh-tab:hover { color: rgba(255, 255, 255, 0.92); background: rgba(2, 255, 142, 0.08); }
+        .gh-tab:focus-visible { outline: 2px solid var(--accent, #02ff8e); outline-offset: -2px; }
+        .gh-tab.active { color: #02ff8e; background: transparent; }
+        .gh-tab.active:hover { background: transparent; }
+
+        .gh-tab-pill {
+            position: absolute;
+            top: 6px;
+            left: 0;
+            height: calc(100% - 12px);
+            width: 0;
+            border: 1px solid rgba(2, 255, 142, 0.34);
+            border-radius: 999px;
+            background: rgba(2, 255, 142, 0.16);
+            box-shadow: 0 0 18px rgba(2, 255, 142, 0.10);
+            pointer-events: none;
+            z-index: 0;
+            transition: transform 0.34s var(--ease-out), width 0.34s var(--ease-out);
+        }
+        .gh-tab i { font-size: 20px; line-height: 1; }
+        .gh-tab svg { width: 20px; height: 20px; flex: none; }
+        .gh-tab-label { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+
+        html[data-theme="light"] .gh-tabbar {
+            background: rgba(255, 255, 255, 0.94);
+            border-color: rgba(0, 0, 0, 0.10);
+            box-shadow: 0 12px 40px rgba(16, 35, 26, 0.16);
+        }
+        html[data-theme="light"] .gh-tab { color: #57606a; }
+        html[data-theme="light"] .gh-tab:hover { color: #1f2328; background: rgba(0, 122, 66, 0.07); }
+        html[data-theme="light"] .gh-tab.active { color: #007a42; background: transparent; }
+        html[data-theme="light"] .gh-tab.active:hover { background: transparent; }
+        html[data-theme="light"] .gh-tab-pill {
+            background: rgba(0, 122, 66, 0.12);
+            border-color: rgba(0, 122, 66, 0.28);
+            box-shadow: none;
+        }
+
+        #page-playground {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            width: 100vw;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+            transform: none;
+        }
+        .gh-play-frame {
+            display: block;
+            width: 100vw;
+            height: 100dvh;
+            border: 0;
+            border-radius: 0;
+            background: #0a0f0d;
+        }
+
+        @media (max-width: 420px) {
+            .gh-tabbar { height: 56px; bottom: 18px; }
+            .gh-tab-label { display: none; }
+        }
+
+        @media (max-width: 640px) {
+            html[data-page="dashboard"] .gh-theme-toggle { bottom: 92px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .gh-tab, .gh-tab-pill { transition: none; }
+        }
